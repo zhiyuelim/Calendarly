@@ -6,6 +6,14 @@ from datetime import timedelta
 SG_OFFSET = "+08:00" # Access for all functions
 SGT = "Singapore Standard Time"
 
+def ask_yes_no(text):
+    while True:
+        answer = input(f"Proceed {text}? (y/n): ").strip().lower()
+        if answer in ["y", "n"]:
+            return True if answer == "y" else False
+
+        print("Invalid input. Please enter 'y' or 'n'.")
+
 def fetch_outlook_events(start_date, end_date, skip_free = False):
     try:
         token = get_token()
@@ -34,6 +42,7 @@ def fetch_outlook_events(start_date, end_date, skip_free = False):
                 error_code = "unknown"
             print(f"Status {response.status_code}, Graph API Error: {error_message} (Code: {error_code}). Unable to confirm events from {start_date} to {end_date}.")
             return None
+        
         try: 
             data = response.json()
             events.extend(data.get("value"))
@@ -68,18 +77,23 @@ def fetch_outlook_events(start_date, end_date, skip_free = False):
     return found
 
 def add_event(title, event_date, start, end, venue=None, end_date=None):
-    if not str(title).strip():
-        return "Error: no title provided. Ask user for a title for the event"
+    if not isinstance(title, str) or not title.strip():
+        return "Error: no title provided. Ask user for a title for the event."
     # 1. Turn the text into real datetimes
     try:
         start_dt = datetime.strptime(f"{event_date} {start}", "%d/%m/%Y %H:%M")
         end_dt = datetime.strptime(f"{end_date} {end}", "%d/%m/%Y %H:%M") if end_date else datetime.strptime(f"{event_date} {end}", "%d/%m/%Y %H:%M") 
     except ValueError:
         return "Error: Erroneous date format, format to DD/MM/YYYY HH:MM"
-    if start_dt < datetime.now():
-        return "Error: The start date is in the past. Tell the user that the date given is in the past and ask if they meant to enter another date"
+    
     if end_dt <= start_dt:
         return "Error: End time cannot be earlier than or same as start time. Use end_date only if it is later than event_date else ask user for the correct time."
+    
+    if start_dt < datetime.now():
+        print(f"{start_dt.strftime('%d/%m/%Y %H:%M')} is in the past.")
+        if not ask_yes_no("with past date"):
+            return "Error: The start date is in the past. User chose to abort action, ask user for the correct date."
+
     # ISO strings for Microsoft Graph API
     start_iso = start_dt.strftime("%Y-%m-%dT%H:%M:%S")
     end_iso = end_dt.strftime("%Y-%m-%dT%H:%M:%S")
@@ -92,15 +106,12 @@ def add_event(title, event_date, start, end, venue=None, end_date=None):
         print("No clashed events found.")
     else:
         print(f"Event '{title}' conflicts with {', '.join(check)}.")
-        while True:
-            answer = input("Proceed with adding the event? (y/n): ").strip().lower()
-            if answer == 'n':
-                return f"User has cancelled the event creation due to clash with {', '.join(check)}."
-            if answer not in ["y","n"]:
-                print("Please provide a valid input. (y for yes, n for no)")
-                continue
-            print("Proceeding to add the event despite the conflict.")
-            break
+
+        if not ask_yes_no("despite conflict"):
+            return f"User has cancelled the event creation due to clash with {', '.join(check)}."
+
+        print("Proceeding to add the event despite the conflict.")
+
 
 
     # 3. Build the event as a dictionary
@@ -122,15 +133,10 @@ def add_event(title, event_date, start, end, venue=None, end_date=None):
         event_data["location"] = {"displayName": venue}
         print(f"Venue: {venue}")
     print()
-    while (True):
-        answer = input("Proceed? (y/n): ").strip().lower()
-        if answer not in ["y", "n"]:
-            print("Invalid input. Please enter 'y' or 'n'.")
-            continue
-        elif answer == "n":
-            return "User has declined to add event. Event creation has been cancelled."
-        else: 
-            break
+
+    if not ask_yes_no("with addition of the above event"):
+        return "User has declined to add event. Event creation has been cancelled."
+
     # 5. Send the event to Microsoft Graph
     try:
         token = get_token()

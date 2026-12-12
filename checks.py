@@ -1,8 +1,18 @@
 import os
 import requests
 from auth import get_token
+from pathlib import Path
+import tomllib
 
-MODEL = "qwen3.5:4b"
+DEFAULT_MODEL = "qwen3.5:4b"
+PATH = Path(__file__).parent/"pyproject.toml"
+try:
+    with open(PATH, "rb") as FILE:
+        MODEL = tomllib.load(FILE)["tool"]["calendarly"]["model"]
+except (OSError, KeyError, tomllib.TOMLDecodeError, TypeError):
+    print("Model name not found. Check your model under [tool.calendarly] in pyproject.toml. Using default model name now.")
+    MODEL = DEFAULT_MODEL
+    
 
 def check_settings():
     # Check if the GRAPH_CLIENT_ID environment variable is set
@@ -35,8 +45,12 @@ def check_ollama(url):
     
     try:
         models_list = response.json().get("models", [])
-        if MODEL not in [model["name"] for model in models_list]:
-            print(f"Error: Model {MODEL} not found in Ollama API. Please check the model name and that Ollama has been installed.")
+        model_names = []
+        for model in models_list:
+            model_names.append(model["name"])
+
+        if MODEL not in model_names:
+            print(f"Error: Model {MODEL} not found in Ollama API. Please check the model name and that Ollama has been installed. Following are the installed models: {', '.join(model_names) or 'none'}")
             return False
     except (ValueError, KeyError, AttributeError, TypeError):
         print(f"Error: Unexpected response format from Ollama API. Following is the raw response text: {response.text[:200]}")
@@ -50,7 +64,7 @@ def check_graph():
     try:
         get_token()
     except Exception as e:
-        print(f"Error acquiring token from Microsoft Graph API: {str(e)}. Please check your GRAPH_CLIENT_ID and network connection.")
+        print(f"Error acquiring token from Microsoft Graph API: {str(e)}.")
         return False
     return True
 

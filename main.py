@@ -14,6 +14,7 @@ from rebuild import message_build
 local_url = "http://localhost:11434/api/chat"
 url = os.environ.get("QWEN_API_URL", local_url)
 MAX_TURNS = 8
+MAX_STEPS = 10
 
 messages = [message_build()]
     
@@ -28,22 +29,25 @@ try:
         if user_input.lower() == "stop": # Stopping the session if the user types "stop"
             break
 
+        if user_input == "": # Empty inputs
+            continue
+
         # Message history management
         user_positions = [i for i, m in enumerate(messages) if m.get("role") == "user"]
-        if len(user_positions) > MAX_TURNS:
-            to_cut = len(user_positions) - MAX_TURNS
+        if len(user_positions) >= MAX_TURNS:
+            to_cut = len(user_positions) - MAX_TURNS + 1
             cut = user_positions[to_cut]
             del messages[1:cut]
 
         turn_start = len(messages) # Marker for where messages start at
         messages.append({"role": "user", "content": user_input}) # Append the user input to conversation history
    
-
-        messages[0] = message_build()
+        messages[0] = message_build() # rebuild system prompt
        
         reply_message = None # Set up a variable to hold the reply message from the model
 
-        for step in range(10):  # Set a cap on tool rounds per message
+        for step in range(MAX_STEPS):  # Set a cap on tool rounds per message
+
             body = {
                 "model": MODEL,
                 "messages": messages,
@@ -96,9 +100,11 @@ try:
                 except AttributeError:
                     messages.append({"role": "tool", "tool_name": "unknown", "content": f"Error: Invalid tool call format in the model's response: {call}"})
                     continue
+
                 if not name:
                     messages.append({"role": "tool", "tool_name": "unknown", "content": f"Error: Tool call missing 'name' field in the model's response: {call}"})
                     continue
+
                 if isinstance(args, str):
                     try:
                         args = json.loads(args)
@@ -108,12 +114,12 @@ try:
                         print(result + " (skipping tool call)")   
                         continue
 
-                
                 print("[tool called]", name, args)
                 result = run_tool(name, args)
                 messages.append({"role": "tool", "tool_name": name, "content": str(result)})
         else:
             print("Step limit reached.")
+            continue
 
         if reply_message is None:
             if step == 0:

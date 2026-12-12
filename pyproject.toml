@@ -1,5 +1,5 @@
 [project]
-name = "project"
+name = "calendarly"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
@@ -7,3 +7,6 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
 ]
+
+[tool.calendarly]
+model = "qwen3.5:4b"
