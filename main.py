@@ -16,34 +16,37 @@ url = os.environ.get("QWEN_API_URL", local_url)
 MAX_TURNS = 8
 MAX_STEPS = 10
 
-messages = [message_build()]
+messages = [message_build()] # build system prompt
     
 
 try:
     # Early check to shield against misconfigurations and connectivity issues
     if not run_checks(url):
         sys.exit(1)
+
     while True: 
         user_input = input("User: ").strip() # Get user input
 
         if user_input.lower() == "stop": # Stopping the session if the user types "stop"
             break
 
-        if user_input == "": # Empty inputs
+        if user_input == "": # Empty input handling
             continue
 
-        # Message history management
+        # Message history management for keeping a small context window
         user_positions = [i for i, m in enumerate(messages) if m.get("role") == "user"]
-        if len(user_positions) >= MAX_TURNS:
+
+        if len(user_positions) >= MAX_TURNS: # delete earlier messages on each new turn so at most MAX_TURNS turns are kept if limit is met
             to_cut = len(user_positions) - MAX_TURNS + 1
             cut = user_positions[to_cut]
             del messages[1:cut]
 
-        turn_start = len(messages) # Marker for where messages start at
+        turn_start = len(messages) # Marker for where messages start at for current turn and indicates from where onwards to delete from messages
+
         messages.append({"role": "user", "content": user_input}) # Append the user input to conversation history
    
-        messages[0] = message_build() # rebuild system prompt
-       
+        messages[0] = message_build() # rebuild system prompt on each turn such that current time stays fresh 
+
         reply_message = None # Set up a variable to hold the reply message from the model
 
         for step in range(MAX_STEPS):  # Set a cap on tool rounds per message
@@ -55,7 +58,7 @@ try:
                 "stream": False
             }
 
-            try: # Shield against connection failures
+            try: # Shield against connection failures and timeouts
                 response = requests.post(url, json=body, timeout = (5, 120))    
             except requests.exceptions.RequestException:
                 print(f"Error connecting to Ollama API at {url}. Please check the provided URL and your network connection.")
@@ -87,7 +90,7 @@ try:
            
             calls = reply_message.get("tool_calls", [])
             
-            if not isinstance(calls, list) or not calls: # Covers the type that calls is as well as empty lists and null
+            if not isinstance(calls, list) or not calls: # Stop if calls is missing, empty or not a list
                 break  # Exit the loop if there are no tool calls
 
             # Proceed to run tool_calls
@@ -114,25 +117,26 @@ try:
                         print(result + " (skipping tool call)")   
                         continue
 
-                print("[tool called]", name, args)
+                print("[tool called]", name, args) # show what was called to the user
+
                 result = run_tool(name, args)
                 messages.append({"role": "tool", "tool_name": name, "content": str(result)})
-        else:
+        else: # when all MAX_STEPS rounds are finished with no break
             print("Step limit reached.")
-            continue
+            continue # skip final print
 
-        if reply_message is None:
-            if step == 0:
-                del messages[turn_start:]
+        if reply_message is None: # reply_message is set to None in for loop when error encountered
+            if step == 0: # if still on first step when error was encountered and no tools had run yet
+                del messages[turn_start:] # delete anything added to messages history from start of turn
             else:
-                print("Tools ran and any actions shown above went through, model did not respond...")
+                print("Tools ran and any actions shown above went through, model did not respond...") # Inform user that only actions that were shown were run
         else:
             reply_content = reply_message.get("content", None)
-            if reply_content:
+            if reply_content: # Shield against no "content" in agent response
                 print(f"Agent: {reply_content}")
             else:
                 print("Agent: [No content in the model's response]")
 
-except (KeyboardInterrupt, EOFError):
+except (KeyboardInterrupt, EOFError): # account for keyboard interrupt and EOFError e.g. Ctrl + C or Ctrl + Z and enter
     print("\nExiting...")
     sys.exit(0)
