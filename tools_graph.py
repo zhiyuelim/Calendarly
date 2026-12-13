@@ -3,19 +3,19 @@ from auth import get_token
 from datetime import datetime
 from datetime import timedelta
 
-SG_OFFSET = "+08:00" # Access for all functions
-SGT = "Singapore Standard Time"
+SG_OFFSET = "+08:00" # Variable to use with iso strings fed to fetch function
+SGT = "Singapore Standard Time" # value used for timezone in event dictionary and "Prefer" key in headers fed to requests
 
-def ask_yes_no(text):
-    while True:
+def ask_yes_no(text): # y/n prompt for user 
+    while True: # Loop while no y/n is given
         answer = input(f"Proceed {text}? (y/n): ").strip().lower()
         if answer in ["y", "n"]:
-            return True if answer == "y" else False
+            return answer == "y"
 
-        print("Invalid input. Please enter 'y' or 'n'.")
+        print("Invalid input. Please enter 'y' or 'n'.") # Let user know what is a valid input
 
 def fetch_outlook_events(start_date, end_date, skip_free = False):
-    try:
+    try: # shield against sign in failure
         token = get_token()
     except Exception as e:
         print(f"Error: Could not sign in to Microsoft: {e}")
@@ -25,25 +25,26 @@ def fetch_outlook_events(start_date, end_date, skip_free = False):
     next_url = "https://graph.microsoft.com/v1.0/me/calendarView"
     query = {"startDateTime": start_date, "endDateTime": end_date, "$top": 100}
     events = []
-    while next_url:
-        try:
+
+    while next_url: # Loop while there are still events 
+        try: # Shield against Connection and Timeout Errors
             response = requests.get(next_url, params=query, headers=headers, timeout = (5, 120))
         except requests.exceptions.RequestException:
             print(f"Error connecting to Microsoft Graph API at {next_url}. Please check your network connection.")
             return None
 
-        if response.status_code != 200:
-            try:
+        if response.status_code != 200: # 200 is the expected status_code on a successful read
+            try: # Shield against non-json body, missing key, wrong types
                 error = response.json()["error"]
                 error_message = error["message"]
                 error_code = error["code"]
             except (ValueError, KeyError, TypeError):
                 error_message = response.text
                 error_code = "unknown"
-            print(f"Status {response.status_code}, Graph API Error: {error_message} (Code: {error_code}). Unable to confirm events from {start_date} to {end_date}.")
+            print(f"Status {response.status_code}, Graph API Error: {error_message} (Code: {error_code}). Unable to confirm events from {start_date} to {end_date}.") # Let user know what was the error
             return None
         
-        try: 
+        try: # Shield against non-json body, data not being a dict and value being null or not a list
             data = response.json()
             events.extend(data.get("value"))
         except (ValueError, AttributeError, TypeError):
@@ -54,8 +55,8 @@ def fetch_outlook_events(start_date, end_date, skip_free = False):
         query = None  # Clear query for subsequent pages
     
     found = []  
-    for event in events:
-        try:
+    for event in events: # Loop through all the events found
+        try: # if event or start are not dicts
             start = event.get("start",{})
             start_time = start.get("dateTime",None)
             all_day = event.get("isAllDay", False)
@@ -65,56 +66,56 @@ def fetch_outlook_events(start_date, end_date, skip_free = False):
             print(f"Error: Erroneous format response from Microsoft: {e}")
             continue
             
-        if all_day:
+        if all_day: # All day events
             time_str = "All day"
-        else:
-            time_str = start_time[11:16] if isinstance(start_time, str) else "Unknown Time" # Extract HH:MM from the datetime string
-        found_event = event.get("subject") or "(No Title Found)"
-        if cancelled or (skip_free and status == "free"):
-            continue
+        else: # Slice start_time to get time_str
+            time_str = start_time[11:16] if isinstance(start_time, str) else "Unknown Time" # Shield against non string
+
+        found_event = event.get("subject") or "(No Title Found)" # If no subject / title in event found
+
+        if cancelled or (skip_free and status == "free"): # prevent free from producing clash in add_event and cancelled events are skipped for all callers
+            continue # skip the appending to found
         
-        found.append(f"{found_event} at {time_str}")
+        found.append(f"{found_event} at {time_str}") # appends all events found in range
     return found
 
 def add_event(title, event_date, start, end, venue=None, end_date=None):
-    if not isinstance(title, str) or not title.strip():
+    if not isinstance(title, str) or not title.strip(): # Missing title or title is not a string
         return "Error: no title provided. Ask user for a title for the event."
-    # 1. Turn the text into real datetimes
-    try:
+    
+    try: # format parameters to datetime format
         start_dt = datetime.strptime(f"{event_date} {start}", "%d/%m/%Y %H:%M")
         end_dt = datetime.strptime(f"{end_date} {end}", "%d/%m/%Y %H:%M") if end_date else datetime.strptime(f"{event_date} {end}", "%d/%m/%Y %H:%M") 
-    except ValueError:
+    except ValueError: # shield against bad formatting
         return "Error: Erroneous date format, format to DD/MM/YYYY HH:MM"
     
-    if end_dt <= start_dt:
+    if end_dt <= start_dt: # if end is earlier which could mean either end crosses midnight or an erroneous end or start was provided by the user
         return "Error: End time cannot be earlier than or same as start time. Use end_date only if it is later than event_date else ask user for the correct time."
     
-    if start_dt < datetime.now():
+    if start_dt < datetime.now(): # if start provided was in the past
         print(f"{start_dt.strftime('%d/%m/%Y %H:%M')} is in the past.")
-        if not ask_yes_no("with past date"):
+        if not ask_yes_no("with past date"): # prompt user if they want to proceed adding to a past date
             return "Error: The start date is in the past. User chose to abort action, ask user for the correct date."
 
     # ISO strings for Microsoft Graph API
     start_iso = start_dt.strftime("%Y-%m-%dT%H:%M:%S")
     end_iso = end_dt.strftime("%Y-%m-%dT%H:%M:%S")
-    # 2. Check for clashed events
-    check = fetch_outlook_events(start_iso + SG_OFFSET, end_iso + SG_OFFSET, skip_free = True)
+    
+    check = fetch_outlook_events(start_iso + SG_OFFSET, end_iso + SG_OFFSET, skip_free = True) # Check for clashed events, skip_free to avoid clash with "free" events
 
-    if check is None:
+    if check is None: # None is only returned from fetch function when errors arise
         print("Error fetching events. Proceeding to add the event without conflict check.")
-    elif len(check) == 0:
+    elif len(check) == 0: # No events found clashing
         print("No clashed events found.")
-    else:
+    else: # There are clashes
         print(f"Event '{title}' conflicts with {', '.join(check)}.")
 
-        if not ask_yes_no("despite conflict"):
+        if not ask_yes_no("despite conflict"): # Check with user if they want to proceed despite the clash
             return f"User has cancelled the event creation due to clash with {', '.join(check)}."
 
         print("Proceeding to add the event despite the conflict.")
 
-
-
-    # 3. Build the event as a dictionary
+    # Build the event as a dictionary
     event_data = {
         "subject": title,
         "start": {
@@ -127,53 +128,53 @@ def add_event(title, event_date, start, end, venue=None, end_date=None):
         }
     }
     
-    # 4. Double check before actual write
+    # Double check before actual write for extra protection against wrong details / possible made-up details if model goes off track
     print(f"Adding the following event, please check:\nTitle: {event_data['subject']}\nStart Time: {start_dt.strftime('%d/%m/%Y %H:%M')}\nEnd Time: {end_dt.strftime('%d/%m/%Y %H:%M')}")
-    if venue:
+    if venue: # if venue is provided
         event_data["location"] = {"displayName": venue}
         print(f"Venue: {venue}")
-    print()
+    print() # new line before prompt
 
-    if not ask_yes_no("with addition of the above event"):
+    if not ask_yes_no("with addition of the above event"): # Allows user to double confirm and cancel if wrong details are fed
         return "User has declined to add event. Event creation has been cancelled."
 
-    # 5. Send the event to Microsoft Graph
-    try:
+    # Send the event to Microsoft Graph
+    try: # Shield against sign-in failure to microsoft
         token = get_token()
     except Exception as e:
         return f"Error: Could not sign in to Microsoft: {e}"
         
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
-    try:
+    try: # Shield against connection and timeout errors
         response = requests.post("https://graph.microsoft.com/v1.0/me/events", json=event_data, headers=headers, timeout = (5, 120))
     except requests.exceptions.RequestException:
         return "Error connecting to Microsoft Graph API. Please check your network connection."
     
-    if response.status_code == 201:
+    if response.status_code == 201: # 201 code indicates a successful write
         return f"Event '{title}' created successfully from {start_dt.strftime('%d/%m/%Y %H:%M')} to {end_dt.strftime('%d/%m/%Y %H:%M')}."
-    else:
-        try:
+    else: # if failed to add
+        try: # get error_message while shielding against errors
             error_message = response.json().get("error", {}).get("message", "Unknown error")
         except (ValueError, KeyError, AttributeError):
             error_message = response.text
-        return f"Error creating event: {error_message}."
+        return f"Error creating event: {error_message}." # feed agent the issue
 
 
 def get_events(query_date):
-    try:
+    try: # format date while shielding against ValueError
         target = datetime.strptime(query_date, "%d/%m/%Y").date()
     except ValueError:
         return "Error: Erroneous date format, format to DD/MM/YYYY"
-    next_day = target + timedelta(days = 1)
+    next_day = target + timedelta(days = 1) # get next day date
     start_date = target.strftime("%Y-%m-%dT00:00:00"+SG_OFFSET)
-    end_date = next_day.strftime("%Y-%m-%dT00:00:00"+SG_OFFSET)
+    end_date = next_day.strftime("%Y-%m-%dT00:00:00"+SG_OFFSET) # midnight of query_date to midnight of the next day
     found = fetch_outlook_events(start_date, end_date)
-    if found is None:
+    if found is None: # error in fetch
         return "Error: could not fetch events from Outlook. Tell the user the calendar couldn't be checked."  # Error message returned to Agent
-    elif len(found) == 0:
+    elif len(found) == 0: # no events found
         return f"No events found on {query_date}."
-    else:
+    else: # events found 
         return f"Events on {query_date}: " + ", ".join(found)
     
 
@@ -217,10 +218,10 @@ tools = [
     
 ]
 
-def run_tool(name, args):
-    if not isinstance(args, dict):
+def run_tool(name, args): # runs the tools
+    if not isinstance(args, dict): # arguments in the wrong format
         return "Error: Arguments must be an object."
-    try:
+    try: # shield against poor tool calls, missing arguments or any error in tool calls
         if name == "add_event":
             return add_event(**args)
         elif name == "get_events":
