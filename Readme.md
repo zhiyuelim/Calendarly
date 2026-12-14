@@ -1,7 +1,7 @@
 # Year 1 Winter Agent Project
 
 ## Agent and System Specifications
-This agent has the tools to both read and write directly from and to the user's default Outlook calendar ONLY.
+This agent has the tools to both read and write directly from and to the user's default Outlook calendar with an option to read from a deadlines calendar as well.
 
 This agent has been tested on an NVIDIA RTX 3070.
 
@@ -49,7 +49,13 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
 3. Provide the agent your client ID (from the app registration step above): 
     - run `Copy-Item .env.example .env`
     - input the required values (GRAPH_CLIENT_ID)
-4. If planning to run the agent on HOST machine:
+4. Providing the ID for a separate deadlines calendar (*This step is optional, only do this step if you would like to read deadlines from a separate subscribed calendar*)
+    - Head to Graph Explorer, https://developer.microsoft.com/en-us/graph/graph-explorer, sign in and run a GET query with the API https://graph.microsoft.com/v1.0/me/calendars
+        - If user encounters an access error, go over to "Modify permissions" tab and consent to "Calendars.Read.Shared" (This does not change the agent's permissions)
+    - Under Response preview, all of the user's calendars will be listed
+        - Find the additional calendar of interest and copy down the id under the key "id", this is the DEADLINES_SUBSCRIPTION_ID
+        - Uncomment and paste this ID in the .env file
+5. If planning to run the agent on HOST machine:
     - run `uv run main.py`
 
 ## Guide for use on *REMOTE* Machine
@@ -171,18 +177,22 @@ To add an event to the user's calendar, the agent utilises the add_event tool
         3. Are there any clashes with pre-existing events?
             - If yes, all clashes will be displayed and the tool will ask for a user input (y/n) if they want to proceed despite known clashes. The user input prompt will persist until a valid input is given.
             - Any events that have been marked as "Free" or cancelled will not count.
-            - If the check fails (e.g. Timeout Error) the tool will carry on without the check
+            - Deadlines do not count as they are in a separate calendar.
+            - If the check fails (e.g. Timeout Error) the tool will carry on without the check.
     - If user chooses to proceed or no clash exists at all, a prompt will display the event details and ask for y/n
-    - on 'y', the tool will write directly to Outlook
+    - On 'y', the tool will write directly to Outlook
 
 ## Reading Events from Calendar
-To get events from the user's calendar, the agent makes use of the get_events tool
+To get events and deadlines from the user's calendars, the agent makes use of the get_events tool
 1. Required Information: 
-    date    
+    - date    
+    - if user wishes to have deadline information as well, provide the ID in .env and follow instructions as seen from Step 4 in the setup for *HOST* machine
 2. Example prompt: 
-    What do I have on tomorrow
+    - What do I have on tomorrow
 
-On success, the agent will read back all the active events on the date of interest 
+On success, the agent will read back all the active events and deadlines on the date of interest under their respective headings. If at any point the fetch from calendar fails, the agent will mention which calendar's fetch failed while also reporting whatever has been retrieved successfully.
+
+Deadlines are "All day" events so no specific due time is shown.
 
 ## TO NOTE:
 1. The Agent may assume and invent details the user did not give (e.g. start time), user should check the details before providing any confirmation

@@ -2,10 +2,11 @@ import requests
 from auth import get_token
 from datetime import datetime
 from datetime import timedelta
+import os
 
 SG_OFFSET = "+08:00" # Variable to use with iso strings fed to fetch function
 SGT = "Singapore Standard Time" # value used for timezone in event dictionary and "Prefer" key in headers fed to requests
-
+DEADLINES_SUBSCRIPTION_ID = os.getenv("DEADLINES_SUBSCRIPTION_ID") # if this is None it means that no id was setup
 def ask_yes_no(text): # y/n prompt for user 
     while True: # Loop while no y/n is given
         answer = input(f"Proceed {text}? (y/n): ").strip().lower()
@@ -14,7 +15,7 @@ def ask_yes_no(text): # y/n prompt for user
 
         print("Invalid input. Please enter 'y' or 'n'.") # Let user know what is a valid input
 
-def fetch_outlook_events(start_date, end_date, skip_free = False):
+def fetch_outlook_events(start_date, end_date, skip_free = False, cal_id = None):
     try: # shield against sign in failure
         token = get_token()
     except Exception as e:
@@ -22,15 +23,15 @@ def fetch_outlook_events(start_date, end_date, skip_free = False):
         return None
 
     headers = {"Authorization": f"Bearer {token}", "Prefer": f'outlook.timezone="{SGT}"'}
-    next_url = "https://graph.microsoft.com/v1.0/me/calendarView"
+    next_url = "https://graph.microsoft.com/v1.0/me/calendarView" if not cal_id else f"https://graph.microsoft.com/v1.0/me/calendars/{cal_id}/calendarView" # no cal_id means a search on main calendar
     query = {"startDateTime": start_date, "endDateTime": end_date, "$top": 100}
     events = []
-
+    label = "deadlines" if cal_id else "events" # shows up in error messages to direct users to which calendar failed 
     while next_url: # Loop while there are still events 
         try: # Shield against Connection and Timeout Errors
             response = requests.get(next_url, params=query, headers=headers, timeout = (5, 120))
         except requests.exceptions.RequestException:
-            print(f"Error connecting to Microsoft Graph API at {next_url}. Please check your network connection.")
+            print(f"Error connecting to Microsoft Graph API at {next_url} while fetching {label}. Please check your network connection.")
             return None
 
         if response.status_code != 200: # 200 is the expected status_code on a successful read
@@ -41,14 +42,14 @@ def fetch_outlook_events(start_date, end_date, skip_free = False):
             except (ValueError, KeyError, TypeError):
                 error_message = response.text
                 error_code = "unknown"
-            print(f"Status {response.status_code}, Graph API Error: {error_message} (Code: {error_code}). Unable to confirm events from {start_date} to {end_date}.") # Let user know what was the error
+            print(f"Status {response.status_code}, Graph API Error: {error_message} (Code: {error_code}). Unable to confirm {label} from {start_date} to {end_date}.") # Let user know what was the error
             return None
         
         try: # Shield against non-json body, data not being a dict and value being null or not a list
             data = response.json()
             events.extend(data.get("value"))
         except (ValueError, AttributeError, TypeError):
-            print(f"Error: Unexpected response format from Microsoft Graph API. Following is the raw response text: {response.text[:200]}")
+            print(f"Error: Unexpected response format from Microsoft Graph API while fetching {label}. Following is the raw response text: {response.text[:200]}")
             return None
         
         next_url = data.get("@odata.nextLink")
@@ -170,13 +171,24 @@ def get_events(query_date):
     start_date = target.strftime("%Y-%m-%dT00:00:00"+SG_OFFSET)
     end_date = next_day.strftime("%Y-%m-%dT00:00:00"+SG_OFFSET) # midnight of query_date to midnight of the next day
     found = fetch_outlook_events(start_date, end_date)
-    if found is None: # error in fetch
-        return "Error: could not fetch events from Outlook. Tell the user the calendar couldn't be checked."  # Error message returned to Agent
-    elif len(found) == 0: # no events found
-        return f"No events found on {query_date}."
-    else: # events found 
-        return f"Events on {query_date}: " + ", ".join(found)
+
+    parts = [] # parts list for deadlines and events lists to be appended
+
+    if found: # if there are events found
+        parts.append(f"Events on {query_date}: " + ", ".join(found))
+    elif found is None: # if the request failed
+        parts.append("Unable to check main calendar for events.")
+
+    if DEADLINES_SUBSCRIPTION_ID: # if there was an id provided in .env
+        deadlines = fetch_outlook_events(start_date, end_date, cal_id=DEADLINES_SUBSCRIPTION_ID)
+        if deadlines: # if deadlines were found
+            parts.append(f"Deadlines on {query_date}: " + ", ".join(deadlines))
+        elif deadlines is None: # if the search failed
+            parts.append("Unable to check deadline calendar.")
     
+    message = "\n".join(parts) if parts else f"No events or deadlines on {query_date}"
+        
+    return message
 
 
 tools = [
@@ -205,7 +217,7 @@ tools = [
         "type": "function",
         "function": {
             "name": "get_events",
-            "description": "Get events for a specific date.",
+            "description": "Get events and deadlines for a specific date.",
             "parameters": {
                 "type": "object",
                 "properties": {
