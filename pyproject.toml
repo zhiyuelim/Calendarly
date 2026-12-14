@@ -6,6 +6,7 @@ dependencies = [
     "msal>=1.39.0",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
+    "tzdata>=2026.6",
 ]
 
 [tool.calendarly]

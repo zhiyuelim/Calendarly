@@ -12,7 +12,7 @@ Ensure HOST system has the following:
     - Install Ollama from Ollama's own website: ollama.com
 2. qwen3.5:4b model 
     - run `ollama pull qwen3.5:4b`
-    - In pyproject.toml under [tool.calendarly], the default will be set to `qwen3.5:4b`. Should the user want to change to another model, simply override the default using .env and follow the commented instructions.
+    - In pyproject.toml under [tool.calendarly], the default will be set to `qwen3.5:4b`. Should the user want to change to another model, simply override the default using the `CALENDARLY_MODEL` variable in `.env` and follow the commented instructions.
     - If the user has changed to a different model, run `ollama pull <model-name-here>`
 3. NVIDIA GPU
 4. OpenSSH Server
@@ -54,7 +54,7 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
         - If user encounters an access error, go over to "Modify permissions" tab and consent to "Calendars.Read.Shared" (This does not change the agent's permissions)
     - Under Response preview, all of the user's calendars will be listed
         - Find the additional calendar of interest and copy down the id under the key "id", this is the DEADLINES_SUBSCRIPTION_ID
-        - Uncomment and paste this ID in the .env file
+        - Uncomment and paste the raw ID exactly as shown in the .env file
 5. If planning to run the agent on HOST machine:
     - run `uv run main.py`
 

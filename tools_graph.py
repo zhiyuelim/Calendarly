@@ -3,11 +3,7 @@ from auth import get_token
 from datetime import datetime
 from datetime import timedelta
 from urllib.parse import quote
-import os
-
-SG_OFFSET = "+08:00" # Variable to use with iso strings fed to fetch function
-SGT = "Singapore Standard Time" # value used for timezone in event dictionary and "Prefer" key in headers fed to requests
-DEADLINES_SUBSCRIPTION_ID = (os.getenv("DEADLINES_SUBSCRIPTION_ID", "")).strip() # if no ID was set this defaults to an empty string
+from config import SG_OFFSET, SGT, DEADLINES_SUBSCRIPTION_ID, TIMEZONE
 
 def ask_yes_no(text): # y/n prompt for user 
     while True: # Loop while no y/n is given
@@ -94,11 +90,15 @@ def add_event(title, event_date, start, end, venue=None, end_date=None):
     
     if end_dt <= start_dt: # if end is earlier which could mean either end crosses midnight or an erroneous end or start was provided by the user
         return "Error: End time cannot be earlier than or same as start time. Use end_date only if it is later than event_date else ask user for the correct time."
-    
-    if start_dt < datetime.now(): # if start provided was in the past
-        print(f"{start_dt.strftime('%d/%m/%Y %H:%M')} is in the past.")
+
+    # two variables for the formatted display of day, date and time for start and end 
+    display_start = start_dt.strftime('%A, %d/%m/%Y %H:%M')
+    display_end = end_dt.strftime('%A, %d/%m/%Y %H:%M')
+    now = datetime.now(TIMEZONE).replace(tzinfo=None) # .replace to remove timezone label
+    if start_dt < now: # if start provided was in the past, .replace to remove timezone label
+        print(f"{display_start} is in the past.")
         if not ask_yes_no("with past date"): # prompt user if they want to proceed adding to a past date
-            return "Error: The start date is in the past. User chose to abort action, ask user for the correct date."
+            return f"Cancelled: {display_start} has already passed the current Singapore time, {now.strftime('%A, %d/%m/%Y %H:%M')}. User chose to abort action, ask user if they meant a different date or time."
 
     # ISO strings for Microsoft Graph API
     start_iso = start_dt.strftime("%Y-%m-%dT%H:%M:%S")
@@ -132,7 +132,7 @@ def add_event(title, event_date, start, end, venue=None, end_date=None):
     }
     
     # Double check before actual write for extra protection against wrong details / possible made-up details if model goes off track
-    print(f"Adding the following event, please check:\nTitle: {event_data['subject']}\nStart Time: {start_dt.strftime('%d/%m/%Y %H:%M')}\nEnd Time: {end_dt.strftime('%d/%m/%Y %H:%M')}")
+    print(f"Adding the following event, please check:\nTitle: {event_data['subject']}\nStart Time: {display_start}\nEnd Time: {display_end}")
     if venue: # if venue is provided
         event_data["location"] = {"displayName": venue}
         print(f"Venue: {venue}")
@@ -155,7 +155,7 @@ def add_event(title, event_date, start, end, venue=None, end_date=None):
         return "Error connecting to Microsoft Graph API. Please check your network connection."
     
     if response.status_code == 201: # 201 code indicates a successful write
-        return f"Event '{title}' created successfully from {start_dt.strftime('%d/%m/%Y %H:%M')} to {end_dt.strftime('%d/%m/%Y %H:%M')}."
+        return f"Event '{title}' created successfully from {display_start} to {display_end}."
     else: # if failed to add
         try: # get error_message while shielding against errors
             error_message = response.json().get("error", {}).get("message", "Unknown error")
@@ -169,6 +169,7 @@ def get_events(query_date):
         target = datetime.strptime(query_date, "%d/%m/%Y").date()
     except ValueError:
         return "Error: Erroneous date format, format to DD/MM/YYYY"
+    weekday_date = target.strftime("%A, %d/%m/%Y") # weekday + date for replies so model can directly get both rather than figuring it out itself
     next_day = target + timedelta(days = 1) # get next day date
     start_date = target.strftime("%Y-%m-%dT00:00:00"+SG_OFFSET)
     end_date = next_day.strftime("%Y-%m-%dT00:00:00"+SG_OFFSET) # midnight of query_date to midnight of the next day
@@ -177,20 +178,20 @@ def get_events(query_date):
     parts = [] # parts list for deadlines and events lists to be appended
 
     if found: # if there are events found
-        parts.append(f"Events on {query_date}: " + ", ".join(found))
+        parts.append(f"Events on {weekday_date}: " + ", ".join(found))
     elif found is None: # if the request failed
         parts.append("Unable to check main calendar for events.")
     else: # nothing found
-        parts.append(f"No events found on {query_date}.")
+        parts.append(f"No events found on {weekday_date}.")
 
     if DEADLINES_SUBSCRIPTION_ID: # if there was an id provided in .env
         deadlines = fetch_outlook_events(start_date, end_date, cal_id=DEADLINES_SUBSCRIPTION_ID)
         if deadlines: # if deadlines were found
-            parts.append(f"Deadlines on {query_date}: " + ", ".join(deadlines))
+            parts.append(f"Deadlines on {weekday_date}: " + ", ".join(deadlines))
         elif deadlines is None: # if the search failed
             parts.append("Unable to check deadline calendar.")
         else: # nothing found
-            parts.append(f"No deadlines found on {query_date}.")
+            parts.append(f"No deadlines found on {weekday_date}.")
     
     message = "\n".join(parts) 
     return message
