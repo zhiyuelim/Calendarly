@@ -192,7 +192,7 @@ To get events and deadlines from the user's calendars, the agent makes use of th
 
 On success, the agent will read back all the active events and deadlines on the date of interest under their respective headings. If at any point the fetch from calendar fails, the agent will mention which calendar's fetch failed while also reporting whatever has been retrieved successfully.
 
-Deadlines are "All day" events so no specific due time is shown.
+Deadlines are usually "All day" events so most show no specific due time.
 
 ## TO NOTE:
 1. The Agent may assume and invent details the user did not give (e.g. start time), user should check the details before providing any confirmation

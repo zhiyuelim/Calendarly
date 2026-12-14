@@ -2,11 +2,13 @@ import requests
 from auth import get_token
 from datetime import datetime
 from datetime import timedelta
+from urllib.parse import quote
 import os
 
 SG_OFFSET = "+08:00" # Variable to use with iso strings fed to fetch function
 SGT = "Singapore Standard Time" # value used for timezone in event dictionary and "Prefer" key in headers fed to requests
-DEADLINES_SUBSCRIPTION_ID = os.getenv("DEADLINES_SUBSCRIPTION_ID") # if this is None it means that no id was setup
+DEADLINES_SUBSCRIPTION_ID = (os.getenv("DEADLINES_SUBSCRIPTION_ID", "")).strip() # if no ID was set this defaults to an empty string
+
 def ask_yes_no(text): # y/n prompt for user 
     while True: # Loop while no y/n is given
         answer = input(f"Proceed {text}? (y/n): ").strip().lower()
@@ -23,7 +25,7 @@ def fetch_outlook_events(start_date, end_date, skip_free = False, cal_id = None)
         return None
 
     headers = {"Authorization": f"Bearer {token}", "Prefer": f'outlook.timezone="{SGT}"'}
-    next_url = "https://graph.microsoft.com/v1.0/me/calendarView" if not cal_id else f"https://graph.microsoft.com/v1.0/me/calendars/{cal_id}/calendarView" # no cal_id means a search on main calendar
+    next_url = "https://graph.microsoft.com/v1.0/me/calendarView" if not cal_id else f"https://graph.microsoft.com/v1.0/me/calendars/{quote(cal_id, safe='')}/calendarView" # no cal_id means a search on main calendar
     query = {"startDateTime": start_date, "endDateTime": end_date, "$top": 100}
     events = []
     label = "deadlines" if cal_id else "events" # shows up in error messages to direct users to which calendar failed 
@@ -178,6 +180,8 @@ def get_events(query_date):
         parts.append(f"Events on {query_date}: " + ", ".join(found))
     elif found is None: # if the request failed
         parts.append("Unable to check main calendar for events.")
+    else: # nothing found
+        parts.append(f"No events found on {query_date}.")
 
     if DEADLINES_SUBSCRIPTION_ID: # if there was an id provided in .env
         deadlines = fetch_outlook_events(start_date, end_date, cal_id=DEADLINES_SUBSCRIPTION_ID)
@@ -185,9 +189,10 @@ def get_events(query_date):
             parts.append(f"Deadlines on {query_date}: " + ", ".join(deadlines))
         elif deadlines is None: # if the search failed
             parts.append("Unable to check deadline calendar.")
+        else: # nothing found
+            parts.append(f"No deadlines found on {query_date}.")
     
-    message = "\n".join(parts) if parts else f"No events or deadlines on {query_date}"
-        
+    message = "\n".join(parts) 
     return message
 
 

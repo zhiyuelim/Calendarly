@@ -6,9 +6,9 @@ import tomllib
 
 DEFAULT_MODEL = "qwen3.5:4b"
 CONFIG_PATH = Path(__file__).parent/"pyproject.toml"
-MODEL = os.getenv("MODEL") # read from .env first
+MODEL = (os.getenv("CALENDARLY_MODEL", "")).strip() # read from .env first, default to an empty string if not set
 
-if not MODEL or not MODEL.strip(): # if a MODEL override is not in .env
+if not MODEL: # if a CALENDARLY_MODEL override is not in .env
     try: # shield against missing or unreadable file, invalid TOML, missing key and wrong structure, wrong type and blank values
         with open(CONFIG_PATH, "rb") as f:
             MODEL = tomllib.load(f)["tool"]["calendarly"]["model"]
