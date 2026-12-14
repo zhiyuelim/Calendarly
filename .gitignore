@@ -1,5 +1,4 @@
 .venv/
-*.ics
 token_cache.json
 __pycache__/
 .env

@@ -1,7 +1,7 @@
 # Year 1 Winter Agent Project
 
 ## Agent and System Specifications
-This agent has the tools to both read and write directly from and to the user's outlook calendar.
+This agent has the tools to both read and write directly from and to the user's default Outlook calendar ONLY.
 
 This agent has been tested on an NVIDIA RTX 3070.
 
@@ -12,6 +12,8 @@ Ensure HOST system has the following:
     - Install Ollama from Ollama's own website: ollama.com
 2. qwen3.5:4b model 
     - run `ollama pull qwen3.5:4b`
+    - In pyproject.toml under [tool.calendarly], the default will be set to `qwen3.5:4b`. Should the user want to change to another model, simply override the default using .env and follow the commented instructions.
+    - If the user has changed to a different model, run `ollama pull <model-name-here>`
 3. NVIDIA GPU
 4. OpenSSH Server
     - Go to Settings -> System -> Optional Features -> Search for OpenSSH Server and Install
@@ -30,7 +32,7 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
 1. Go to entra.microsoft.com, signed in with an account that has a directory (e.g. via Azure for Students).
 2. Go to App registrations → New registration. 
     - If unable to find, simply type in "registrations" in the searchbar found at the top of the browser
-    - For supported account types, choose the option including personal Microsoft accounts;
+    - For supported account types, choose the option including personal Microsoft accounts
 3. Leave the redirect URI field empty → Register.
 4. Copy the Application (client) ID.
     - Keep this somewhere for easy access down the road
@@ -61,7 +63,7 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
     - This will be used later on for access on remote machine
 3. Only proceed with this step once setup is done on Terminal of respective remote machines and before running the agent
     On the *HOST* Machine's Administrator PowerShell:
-    1.  run `Add-Content -Path "C:\ProgramData\ssh\administrators_authorized_keys" -Value "<user-public-key from-previous-step-here>"` 
+    1.  run `Add-Content -Path "C:\ProgramData\ssh\administrators_authorized_keys" -Value "<user-public-key from-step-3-On-REMOTE-Machine>"` 
         - If on a standard account instead, replace the file path with `C:\Users\<user>\.ssh\authorized_keys` and use this path for steps 1 and 3
     2. For Administrator accounts (*standard accounts skip this step*):
         - run `icacls.exe "C:\ProgramData\ssh\administrators_authorized_keys" /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F"` 
@@ -155,16 +157,23 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
 ## Adding an Event
 To add an event to the user's calendar, the agent utilises the add_event tool
 1. Required Information:
-    title, date, start, end
+    - title, date, start, end
 2. Optional Information: 
-    venue
+    - venue, end_date 
 3. Example prompt: 
-    Add a meeting for tomorrow from 1pm to 2pm taking place at school
+    - Add a meeting for tomorrow from 1pm to 2pm taking place at school
 4. What happens:
-    - The tool first checks for any clashes in the user's current calendar
-    - User will be prompted if they want to proceed should there be any clashes
-    - If user chooses to proceed or no clash exists at all, a prompt will display the event details and asks for y/n
-    - on y, the tool will write directly to Outlook
+    - The tool first conducts a series of checks on the parameters provided:
+        1. Is the end provided earlier than or same as the start?
+            - If yes, the tool returns an error and the model will either retry with end_date if the event ends on a later day or ask the user for the correct details.
+        2. Is the start date in the past?
+            - If yes, the tool will ask for a user input (y/n) on whether they wish to proceed. The user input prompt will persist until a valid input is given. On 'n', the agent will then prompt the user for the correct date.
+        3. Are there any clashes with pre-existing events?
+            - If yes, all clashes will be displayed and the tool will ask for a user input (y/n) if they want to proceed despite known clashes. The user input prompt will persist until a valid input is given.
+            - Any events that have been marked as "Free" or cancelled will not count.
+            - If the check fails (e.g. Timeout Error) the tool will carry on without the check
+    - If user chooses to proceed or no clash exists at all, a prompt will display the event details and ask for y/n
+    - on 'y', the tool will write directly to Outlook
 
 ## Reading Events from Calendar
 To get events from the user's calendar, the agent makes use of the get_events tool
@@ -185,5 +194,5 @@ On success, the agent will read back all the active events on the date of intere
 7. If adding any other dependencies, user can run `uv add <package>`, NEVER use pip install as it bypasses the .toml and .lock files and on next sync will not appear
 
 ## Ending the Session
-- Should user want to end the session, simply type "stop" and enter
-- If on a remote machine type "exit" and enter as well
+- Should user want to end the session, simply type "stop" and enter or Ctrl + C 
+- If on a remote machine type "exit" and enter 
