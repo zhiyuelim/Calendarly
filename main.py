@@ -1,18 +1,13 @@
 import json
-import os
 import sys
 
-import dotenv
 import requests
 
-dotenv.load_dotenv()
-
-from checks import MODEL, run_checks
+from checks import run_checks
+from config import MODEL, OLLAMA_CHAT_URL
 from rebuild import message_build
 from tools_graph import run_tool, tools
 
-local_url = "http://localhost:11434/api/chat"
-url = os.environ.get("QWEN_API_URL", local_url)
 MAX_TURNS = 8
 MAX_STEPS = 10
 
@@ -21,7 +16,7 @@ messages = [message_build()]  # build system prompt
 
 try:
     # Early check to shield against misconfigurations and connectivity issues
-    if not run_checks(url):
+    if not run_checks(OLLAMA_CHAT_URL):
         sys.exit(1)
 
     while True:
@@ -60,8 +55,8 @@ try:
         reply_message = (
             None  # Set up a variable to hold the reply message from the model
         )
-
-        for step in range(MAX_STEPS):  # Set a cap on tool rounds per message
+        # Set a cap on tool rounds per message, step used after loop for rollback check
+        for step in range(MAX_STEPS):  # noqa: B007
             body = {
                 "model": MODEL,
                 "messages": messages,
@@ -70,10 +65,10 @@ try:
             }
 
             try:  # Shield against connection failures and timeouts
-                response = requests.post(url, json=body, timeout=(5, 120))
+                response = requests.post(OLLAMA_CHAT_URL, json=body, timeout=(5, 120))
             except requests.exceptions.RequestException:
                 print(
-                    f"Error connecting to Ollama API at {url}. Please check the provided URL and your network connection."
+                    f"Error connecting to Ollama API at {OLLAMA_CHAT_URL}. Please check the provided URL and your network connection."
                 )
                 reply_message = None
                 break

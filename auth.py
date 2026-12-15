@@ -1,12 +1,12 @@
 import os
-from pathlib import Path
 
 import msal
 import requests
 
+from config import CACHE_FILE
+
 SCOPES = ["Calendars.ReadWrite"]
 AUTHORITY = "https://login.microsoftonline.com/consumers"
-CACHE_FILE = Path(__file__).parent / "token_cache.json"
 AUTH_EXCEPTIONS = (requests.exceptions.RequestException, RuntimeError)
 
 _app = None
@@ -23,7 +23,7 @@ def get_token():
         cache = msal.SerializableTokenCache()
         if os.path.exists(CACHE_FILE):
             try:
-                with open(CACHE_FILE, "r", encoding="utf-8") as f:
+                with open(CACHE_FILE, encoding="utf-8") as f:
                     cache.deserialize(f.read())
             except (ValueError, OSError):
                 cache = msal.SerializableTokenCache()

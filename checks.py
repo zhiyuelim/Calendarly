@@ -1,32 +1,9 @@
 import os
-import tomllib
-from pathlib import Path
 
 import requests
 
 from auth import AUTH_EXCEPTIONS, get_token
-
-DEFAULT_MODEL = "qwen3.5:4b"
-CONFIG_PATH = Path(__file__).parent / "pyproject.toml"
-MODEL = (
-    os.getenv("CALENDARLY_MODEL", "")
-).strip()  # read from .env first, default to an empty string if not set
-
-if not MODEL:  # if a CALENDARLY_MODEL override is not in .env
-    try:  # shield against missing or unreadable file, invalid TOML, missing key and wrong structure, wrong type and blank values
-        with open(CONFIG_PATH, "rb") as f:
-            MODEL = tomllib.load(f)["tool"]["calendarly"]["model"]
-        if not isinstance(MODEL, str):
-            raise TypeError
-        elif not MODEL.strip():
-            raise ValueError
-    except (OSError, KeyError, TypeError, ValueError):
-        print(
-            "Model name not found. Check your model under [tool.calendarly] in pyproject.toml. Using default model name now."
-        )
-        MODEL = DEFAULT_MODEL
-
-MODEL = MODEL.strip()  # remove leading and trailing white spaces
+from config import MODEL
 
 
 def check_settings():
