@@ -11,3 +11,8 @@ dependencies = [
 
 [tool.calendarly]
 model = "qwen3.5:4b"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+]
