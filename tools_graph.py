@@ -118,40 +118,70 @@ def fetch_outlook_events(start_date, end_date, skip_free=False, cal_id=None):
     return found
 
 
-def add_event(title, event_date, start, end, venue=None, end_date=None):
+def add_event(
+    title, event_date, start=None, end=None, venue=None, end_date=None, all_day=False
+):
     if (
         not isinstance(title, str) or not title.strip()
     ):  # Missing title or title is not a string
         return "Error: no title provided. Ask user for a title for the event."
-
-    try:  # format parameters to datetime format
-        start_dt = datetime.strptime(f"{event_date} {start}", "%d/%m/%Y %H:%M")
-        end_dt = (
-            datetime.strptime(f"{end_date} {end}", "%d/%m/%Y %H:%M")
-            if end_date
-            else datetime.strptime(f"{event_date} {end}", "%d/%m/%Y %H:%M")
-        )
-    except ValueError:  # shield against bad formatting
-        return "Error: Erroneous date format, format to DD/MM/YYYY HH:MM"
-
-    if (
-        end_dt <= start_dt
-    ):  # if end is earlier which could mean either end crosses midnight or an erroneous end or start was provided by the user
-        return "Error: End time cannot be earlier than or same as start time. Use end_date only if it is later than event_date else ask user for the correct time."
-
-    # two variables for the formatted display of day, date and time for start and end
-    display_start = start_dt.strftime("%A, %d/%m/%Y %H:%M")
-    display_end = end_dt.strftime("%A, %d/%m/%Y %H:%M")
+    if not isinstance(all_day, bool):
+        return "Error: all_day is the wrong type. It should be a boolean"
+    if not all_day and (not start or not end):
+        return "Error: start and end times not provided. Ask user for both."
     now = datetime.now(TIMEZONE).replace(
         tzinfo=None
     )  # .replace to remove timezone label for comparison with naive start_dt
-    if start_dt < now:  # if start provided was in the past
-        print(f"{display_start} is in the past.")
-        if not ask_yes_no(
-            "with past date"
-        ):  # prompt user if they want to proceed adding to a past date
-            return f"Cancelled: {display_start} has already passed the current Singapore time, {now.strftime('%A, %d/%m/%Y %H:%M')}. User chose to abort action, ask user if they meant a different date or time."
+    if not all_day:
+        try:  # format parameters to datetime format
+            start_dt = datetime.strptime(f"{event_date} {start}", "%d/%m/%Y %H:%M")
+            end_dt = (
+                datetime.strptime(f"{end_date} {end}", "%d/%m/%Y %H:%M")
+                if end_date
+                else datetime.strptime(f"{event_date} {end}", "%d/%m/%Y %H:%M")
+            )
+        except ValueError:  # shield against bad formatting
+            return "Error: Erroneous date format, format to DD/MM/YYYY HH:MM"
 
+        if (
+            end_dt <= start_dt
+        ):  # if end is earlier which could mean either end crosses midnight or an erroneous end or start was provided by the user
+            return "Error: End time cannot be earlier than or same as start time. Use end_date only if it is later than event_date else ask user for the correct time."
+
+        # two variables for the formatted display of day, date and time for start and end
+        display_start = start_dt.strftime("%A, %d/%m/%Y %H:%M")
+        display_end = end_dt.strftime("%A, %d/%m/%Y %H:%M")
+
+        if start_dt < now:  # if start provided was in the past
+            print(f"{display_start} is in the past.")
+            if not ask_yes_no(
+                "with past date"
+            ):  # prompt user if they want to proceed adding to a past date
+                return f"Cancelled: {display_start} has already passed the current Singapore time, {now.strftime('%A, %d/%m/%Y %H:%M')}. User chose to abort action, ask user if they meant a different date or time."
+    else:
+        try:  # format parameters to datetime format
+            start_dt = datetime.strptime(f"{event_date}", "%d/%m/%Y")
+            end_dt = (
+                datetime.strptime(f"{end_date}", "%d/%m/%Y")
+                if end_date
+                else datetime.strptime(f"{event_date}", "%d/%m/%Y")
+            )
+        except ValueError:  # shield against bad formatting
+            return "Error: Erroneous date format, format to DD/MM/YYYY"
+        last_day = end_dt  # last day of an all day event
+        end_dt += timedelta(days=1)  # addition as graphs end date is exclusive
+        if end_dt <= start_dt:  # if end_date is before event_date
+            return "Error: end_date cannot be before event_date. Use end_date only if it is later than event_date else ask user for the correct date."
+
+        # two variables for the formatted display of day, date and time for start and end
+        display_start = start_dt.strftime("%A, %d/%m/%Y")
+        display_end = last_day.strftime("%A, %d/%m/%Y")
+        if start_dt.date() < now.date():  # if start provided was in the past
+            print(f"{display_start} is in the past.")
+            if not ask_yes_no(
+                "with past date"
+            ):  # prompt user if they want to proceed adding to a past date
+                return f"Cancelled: {display_start} is before today's date, {now.strftime('%A, %d/%m/%Y')}. User chose to abort action, ask user if they meant a different date."
     # ISO strings for Microsoft Graph API
     start_iso = start_dt.strftime("%Y-%m-%dT%H:%M:%S")
     end_iso = end_dt.strftime("%Y-%m-%dT%H:%M:%S")
@@ -181,15 +211,28 @@ def add_event(title, event_date, start, end, venue=None, end_date=None):
         "subject": title,
         "start": {"dateTime": start_iso, "timeZone": SGT},
         "end": {"dateTime": end_iso, "timeZone": SGT},
+        "isAllDay": all_day,
     }
 
     # Double check before actual write for extra protection against wrong details / possible made-up details if model goes off track
-    print(
-        f"Adding the following event, please check:\nTitle: {event_data['subject']}\nStart Time: {display_start}\nEnd Time: {display_end}"
-    )
+    if event_data["isAllDay"]:
+        event_data["showAs"] = "free"
+        if display_start == display_end:
+            print(
+                f"Adding the following event, please check:\nTitle: {event_data['subject']}\nTime: All day event on {display_start}"
+            )
+        else:
+            print(
+                f"Adding the following all day event, please check:\nTitle: {event_data['subject']}\nStart: {display_start}\nEnd: {display_end}"
+            )
+    else:
+        print(
+            f"Adding the following event, please check:\nTitle: {event_data['subject']}\nStart Time: {display_start}\nEnd Time: {display_end}"
+        )
     if venue:  # if venue is provided
         event_data["location"] = {"displayName": venue}
         print(f"Venue: {venue}")
+
     print()  # new line before prompt
 
     if not ask_yes_no(
@@ -216,6 +259,13 @@ def add_event(title, event_date, start, end, venue=None, end_date=None):
         return "Error connecting to Microsoft Graph API. Please check your network connection."
 
     if response.status_code == 201:  # 201 code indicates a successful write
+        if event_data["isAllDay"]:
+            if display_start == display_end:
+                return (
+                    f"All day event '{title}' created successfully on {display_start}."
+                )
+            else:
+                return f"All day event '{title}' created successfully from {display_start} to {display_end}."
         return f"Event '{title}' created successfully from {display_start} to {display_end}."
     else:  # if failed to add
         try:  # get error_message while shielding against errors
@@ -271,7 +321,7 @@ tools = [
         "type": "function",
         "function": {
             "name": "add_event",
-            "description": "Add an event to an Outlook calendar. Only call this tool once user has provided title, start, end and event_date. If not provided, ask from user, never guess.",
+            "description": "Add an event to an Outlook calendar. Only call this tool once user has provided title and event_date. If event is not an all day event, start and end are required as well. If not provided, ask from user, never guess.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -285,11 +335,11 @@ tools = [
                     },
                     "start": {
                         "type": "string",
-                        "description": "The start time of the event in 24-hour format (HH:MM).",
+                        "description": "The start time of the event in 24-hour format (HH:MM). Required unless all_day is true.",
                     },
                     "end": {
                         "type": "string",
-                        "description": "The end time of the event in 24-hour format (HH:MM).",
+                        "description": "The end time of the event in 24-hour format (HH:MM). Required unless all_day is true.",
                     },
                     "venue": {
                         "type": "string",
@@ -297,10 +347,14 @@ tools = [
                     },
                     "end_date": {
                         "type": "string",
-                        "description": "The end date of the event in DD/MM/YYYY format (optional). Include it only when the event ends on a later day than event_date",
+                        "description": "The end date of the event in DD/MM/YYYY format (optional). Include it only when the event ends on a later day than event_date. If all_day is true, pass the last day of the event inclusive.",
+                    },
+                    "all_day": {
+                        "type": "boolean",
+                        "description": "Only set to true if user explicitly states that event to be added is all day. If true, start and end should be left out.",
                     },
                 },
-                "required": ["title", "event_date", "start", "end"],
+                "required": ["title", "event_date"],
             },
         },
     },
