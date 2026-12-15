@@ -137,10 +137,8 @@ def add_event(title, event_date, start, end, venue=None, end_date=None):
     display_end = end_dt.strftime("%A, %d/%m/%Y %H:%M")
     now = datetime.now(TIMEZONE).replace(
         tzinfo=None
-    )  # .replace to remove timezone label
-    if (
-        start_dt < now
-    ):  # if start provided was in the past, .replace to remove timezone label
+    )  # .replace to remove timezone label for comparison with naive start_dt
+    if start_dt < now:  # if start provided was in the past
         print(f"{display_start} is in the past.")
         if not ask_yes_no(
             "with past date"
