@@ -89,12 +89,21 @@ def fetch_outlook_events(start_date, end_date, skip_free=False, cal_id=None):
             print(f"Error: Erroneous format response from Microsoft: {e}")
             continue
 
-        if all_day:  # All day events
-            time_str = "All day"
-        else:  # Slice start_time to get time_str
-            time_str = (
-                start_time[11:16] if isinstance(start_time, str) else "Unknown Time"
-            )  # Shield against non string
+        try:  # shield against ValueError from parsing, and TypeError from slicing a None start_time
+            day_date = datetime.strptime(start_time[0:10], "%Y-%m-%d")
+            time_str = "at " + start_time[11:16]
+            if start_time[0:10] < start_date[0:10]:  # event started before queried date
+                day_str = day_date.strftime("%A, %d/%m/%Y")
+                time_str = (
+                    f"(All day, started on {day_str})"
+                    if all_day
+                    else time_str + f" on {day_str} (still ongoing)"
+                )  # different strings for all-day and non all-day events
+            else:  # non multi-day events
+                day_str = day_date.strftime("%A")
+                time_str = "(All day)" if all_day else time_str + " " + day_str
+        except (ValueError, TypeError):
+            time_str = "(All day)" if all_day else "at Unknown Time"
 
         found_event = (
             event.get("subject") or "(No Title Found)"
@@ -105,9 +114,7 @@ def fetch_outlook_events(start_date, end_date, skip_free=False, cal_id=None):
         ):  # prevent free from producing clash in add_event and cancelled events are skipped for all callers
             continue  # skip the appending to found
 
-        found.append(
-            f"{found_event} at {time_str}"
-        )  # appends all events found in range
+        found.append(f"{found_event} {time_str}")  # appends all events found in range
     return found
 
 
