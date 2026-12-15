@@ -163,45 +163,51 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
 ## Adding an Event
 To add an event to the user's calendar, the agent utilises the add_event tool
 1. Required Information:
-    - title, date, start, end
+    - title, date
+    - if event added is not all_day, start and end to be provided as well
 2. Optional Information: 
-    - venue, end_date 
+    - venue, end_date, all_day
+    - for all day events, end_date is the last day inclusive
 3. Example prompt: 
     - Add a meeting for tomorrow from 1pm to 2pm taking place at school
+    - Add an all day event called exam week from Monday to Friday
 4. What happens:
     - The tool first conducts a series of checks on the parameters provided:
-        1. Is the end provided earlier than or same as the start?
+        1. Is the end provided earlier than or same as the start? (non-all-day events) / Is end_date before the event date? (for all-day events)
             - If yes, the tool returns an error and the model will either retry with end_date if the event ends on a later day or ask the user for the correct details.
         2. Is the start date in the past?
+            - For all day events, only dates are checked so an event today won't be flagged
             - If yes, the tool will ask for a user input (y/n) on whether they wish to proceed. The user input prompt will persist until a valid input is given. On 'n', the agent will then prompt the user for the correct date.
         3. Are there any clashes with pre-existing events?
+            - For all day events, clash check covers whole day(s) and lists any busy events
             - If yes, all clashes will be displayed and the tool will ask for a user input (y/n) if they want to proceed despite known clashes. The user input prompt will persist until a valid input is given.
             - Any events that have been marked as "Free" or cancelled will not count.
             - Deadlines do not count as they are in a separate calendar.
             - If the check fails (e.g. Timeout Error) the tool will carry on without the check.
     - If user chooses to proceed or no clash exists at all, a prompt will display the event details and ask for y/n
     - On 'y', the tool will write directly to Outlook
+    - All-day events are saved as "Free" and won't trigger any clash warnings down the line when adding other events.
 
 ## Reading Events from Calendar
 To get events and deadlines from the user's calendars, the agent makes use of the get_events tool
 1. Required Information: 
     - date    
-    - if user wishes to have deadline information as well, provide the ID in .env and follow instructions as seen from Step 4 in the setup for *HOST* machine
 2. Example prompt: 
     - What do I have on tomorrow
+3. Optional Setup for Extra Deadlines Calendar
+    - if user wishes to have deadline information as well, provide the ID in .env and follow instructions as seen from Step 4 in the setup for *HOST* machine
 
 On success, the agent will read back all the active events and deadlines on the date of interest under their respective headings. If at any point the fetch from calendar fails, the agent will mention which calendar's fetch failed while also reporting whatever has been retrieved successfully.
 
 Deadlines are usually "All day" events so most show no specific due time.
 
 ## TO NOTE:
-1. The Agent may assume and invent details the user did not give (e.g. start time), user should check the details before providing any confirmation
-2. While the agent is able to understand relative dates, there is associated unreliability so do double check before adding events
-3. Use of exact dates is more reliable than relative ones like "next Monday"
-4. Use remote access only on same home network or via Tailscale. NEVER port-forward port 22.
-5. token_cache.json gives access to the user's calendar. It's excluded by .gitignore; never share or commit it.
-6. Always ensure that personal information (e.g. client ID) are stored in .env and that .env is excluded using .gitignore
-7. If adding any other dependencies, user can run `uv add <package>`, NEVER use pip install as it bypasses the .toml and .lock files and on next sync will not appear
+1. On each event add, the agent will provide a confirmation message with all the details to be saved, do double check before confirming.
+2. While agent is able to understand relative dates, it usually asks when user prompts for "next <weekday>"; dates beyond the next 7 days are less reliable; exact dates are always the safest.
+3. Use remote access only on same home network or via Tailscale. NEVER port-forward port 22.
+4. token_cache.json gives access to the user's calendar. It's excluded by .gitignore; never share or commit it.
+5. Always ensure that personal information (e.g. client ID) are stored in .env and that .env is excluded using .gitignore
+6. If adding any other dependencies, user can run `uv add <package>`, NEVER use pip install as it bypasses the .toml and .lock files and on next sync will not appear
 
 ## Ending the Session
 - Should user want to end the session, simply type "stop" and enter or Ctrl + C 
