@@ -1,9 +1,26 @@
 import os
+from datetime import datetime, timedelta
 
 import requests
 
 from auth import AUTH_EXCEPTIONS, get_token
-from config import MODEL
+from config import DEADLINES_SUBSCRIPTION_ID, MODEL, SG_OFFSET, TIMEZONE
+from tools_graph import fetch_outlook_events
+
+
+# checks if deadline id works
+def check_deadlines():
+    if not DEADLINES_SUBSCRIPTION_ID:
+        return
+    now = datetime.now(TIMEZONE).replace(tzinfo=None)
+    tomorrow = now + timedelta(days=1)  # get next day date
+    start = now.strftime("%Y-%m-%dT00:00:00" + SG_OFFSET)
+    end = tomorrow.strftime("%Y-%m-%dT00:00:00" + SG_OFFSET)
+    result = fetch_outlook_events(start, end, cal_id=DEADLINES_SUBSCRIPTION_ID)
+    if result is None:
+        print(
+            "The deadlines calendar couldn't be read, the program will continue without deadlines. Please check DEADLINES_SUBSCRIPTION_ID in .env"
+        )
 
 
 def check_settings():
@@ -76,9 +93,12 @@ def check_graph():
 
 
 def run_checks(url):
-    # run each check in order; stop at the first failure
+    # run each check in order; stop at the first failure, deadlines check does not stop program on fail
     if not check_settings():
         return False
     if not check_ollama(url):
         return False
-    return check_graph()
+    if not check_graph():
+        return False
+    check_deadlines()
+    return True
