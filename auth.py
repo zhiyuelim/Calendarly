@@ -1,11 +1,13 @@
-import msal
 import os
 from pathlib import Path
 
+import msal
+import requests
 
 SCOPES = ["Calendars.ReadWrite"]
 AUTHORITY = "https://login.microsoftonline.com/consumers"
 CACHE_FILE = Path(__file__).parent / "token_cache.json"
+AUTH_EXCEPTIONS = (requests.exceptions.RequestException, RuntimeError)
 
 
 def get_token():

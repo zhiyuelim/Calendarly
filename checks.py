@@ -1,8 +1,10 @@
 import os
-import requests
-from auth import get_token
-from pathlib import Path
 import tomllib
+from pathlib import Path
+
+import requests
+
+from auth import AUTH_EXCEPTIONS, get_token
 
 DEFAULT_MODEL = "qwen3.5:4b"
 CONFIG_PATH = Path(__file__).parent / "pyproject.toml"
@@ -90,8 +92,8 @@ def check_graph():
     # Check if a sign-in token can be obtained
     try:
         get_token()
-    except Exception as e:
-        print(f"Error acquiring token from Microsoft Sign-in: {str(e)}.")
+    except AUTH_EXCEPTIONS as e:
+        print(f"Error acquiring token from Microsoft Sign-in: {e}.")
         return False
     return True
 
@@ -102,6 +104,4 @@ def run_checks(url):
         return False
     if not check_ollama(url):
         return False
-    if not check_graph():
-        return False
-    return True
+    return check_graph()

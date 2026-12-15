@@ -1,15 +1,15 @@
-import requests
-import os
-import dotenv
-import sys
 import json
+import os
+import sys
+
+import dotenv
+import requests
 
 dotenv.load_dotenv()
 
-from checks import run_checks, MODEL
-from tools_graph import run_tool, tools
+from checks import MODEL, run_checks
 from rebuild import message_build
-
+from tools_graph import run_tool, tools
 
 local_url = "http://localhost:11434/api/chat"
 url = os.environ.get("QWEN_API_URL", local_url)

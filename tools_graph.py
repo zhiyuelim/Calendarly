@@ -1,9 +1,10 @@
-import requests
-from auth import get_token
-from datetime import datetime
-from datetime import timedelta
+from datetime import datetime, timedelta
 from urllib.parse import quote
-from config import SG_OFFSET, SGT, DEADLINES_SUBSCRIPTION_ID, TIMEZONE
+
+import requests
+
+from auth import AUTH_EXCEPTIONS, get_token
+from config import DEADLINES_SUBSCRIPTION_ID, SG_OFFSET, SGT, TIMEZONE
 
 
 def ask_yes_no(text):  # y/n prompt for user
@@ -20,7 +21,7 @@ def ask_yes_no(text):  # y/n prompt for user
 def fetch_outlook_events(start_date, end_date, skip_free=False, cal_id=None):
     try:  # shield against sign in failure
         token = get_token()
-    except Exception as e:
+    except AUTH_EXCEPTIONS as e:
         print(f"Error: Could not sign in to Microsoft: {e}")
         return None
 
@@ -194,7 +195,7 @@ def add_event(title, event_date, start, end, venue=None, end_date=None):
     # Send the event to Microsoft Graph
     try:  # Shield against sign-in failure to microsoft
         token = get_token()
-    except Exception as e:
+    except AUTH_EXCEPTIONS as e:
         return f"Error: Could not sign in to Microsoft: {e}"
 
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
@@ -328,5 +329,6 @@ def run_tool(name, args):  # runs the tools
             return get_events(**args)
         else:
             return f"Tool '{name}' not found."
-    except Exception as e:
-        return f"Error running tool '{name}': {str(e)}"
+    # catch-all so any uncaught crashes are returned as an error to the model rather than ending the session
+    except Exception as e:  # noqa: BLE001
+        return f"Error running tool '{name}': {e}"
