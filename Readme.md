@@ -55,6 +55,7 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
     - Under Response preview, all of the user's calendars will be listed
         - Find the additional calendar of interest and copy down the id under the key "id", this is the DEADLINES_SUBSCRIPTION_ID
         - Uncomment and paste the raw ID exactly as shown in the .env file
+    - On startup, the deadline ID will be checked and will provide a warning if it has been set wrongly
 5. If planning to run the agent on HOST machine:
     - run `uv run main.py`
 
