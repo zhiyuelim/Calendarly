@@ -8,8 +8,8 @@ import dotenv
 # only place where .env is loaded
 dotenv.load_dotenv()
 
-# getting to the Ollama url
-OLLAMA_CHAT_URL = os.environ.get("QWEN_API_URL", "http://localhost:11434/api/chat")
+# fixed Ollama URL since everything is running through the same machine on its default port
+OLLAMA_CHAT_URL = "http://localhost:11434/api/chat"
 
 # set up the cache file
 CACHE_FILE = Path(__file__).parent / "token_cache.json"
