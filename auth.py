@@ -29,9 +29,12 @@ def get_token():
                 cache = msal.SerializableTokenCache()
                 print("Saved sign-in was unreadable; you'll need to sign in again")
         _cache = cache
-        app = msal.PublicClientApplication(
-            client_id, authority=AUTHORITY, token_cache=cache
-        )
+        try:
+            app = msal.PublicClientApplication(
+                client_id, authority=AUTHORITY, token_cache=cache
+            )
+        except (ValueError, KeyError) as e:
+            raise RuntimeError(f"Microsoft sign-in setup failed: {e}") from e
         _app = app
 
     result = None

@@ -19,7 +19,7 @@ def check_deadlines():
     result = fetch_outlook_events(start, end, cal_id=DEADLINES_SUBSCRIPTION_ID)
     if result is None:
         print(
-            "The deadlines calendar couldn't be read, the program will continue without deadlines. Please check DEADLINES_SUBSCRIPTION_ID in .env"
+            "The deadlines calendar couldn't be read. Deadline lookups will likely fail until it's fixed. Please check DEADLINES_SUBSCRIPTION_ID in .env"
         )
 
 
@@ -87,7 +87,7 @@ def check_graph():
     try:
         get_token()
     except AUTH_EXCEPTIONS as e:
-        print(f"Error acquiring token from Microsoft Sign-in: {e}.")
+        print(f"Error acquiring token from Microsoft Sign-in: {e}")
         return False
     return True
 
