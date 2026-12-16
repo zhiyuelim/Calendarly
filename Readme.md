@@ -1,11 +1,40 @@
-# Year 1 Winter Agent Project
+# Calendarly
+A local AI agent to manage your own Outlook calendar
 
-## Agent and System Specifications
-This agent has the tools to both read and write directly from and to the user's default Outlook calendar with an option to read from a deadlines calendar as well.
+## What can Calendarly do and what makes it different
+With Calendarly, you no longer have to look through and update your Outlook calendars yourself. Simply prompt the agent using plain English and it will get it done for you! Calendarly uses a language model that runs locally through Ollama, so there are no paid API calls, and your requests aren't sent to an AI provider.
 
+## Demo
+![Calendarly demo](docs/demo.gif)
+
+*Model waiting time shortened in the recording.*
+
+### Features
+1. Add timed, all-day and multi-day events to your Outlook calendar
+2. Clash, past-date and start-end time checks before adding an event to your calendar
+3. Reads events and deadlines for any date, and if one calendar fails, the other's results are still shown
+4. Confirmation before any write
+5. Startup checks: settings, Ollama running and the model installed, Microsoft sign-in, and the deadlines calendar (warning only)
+6. Remote use via SSH (Tailscale recommended)
+
+### Tech
+- Python
+- uv
+- Ollama (qwen3.5:4b)
+- Microsoft Graph
+- MSAL
+- ruff
+
+## How Calendarly Works
+1. User types a request
+2. The local model decides which tools to call using the details such as date
+3. The Python code checks for the details and asks for confirmation for any write
+4. The Python code reads from or writes to the user's Outlook calendar via the Microsoft Graph API (signed in with MSAL)
+5. The model receives a result back from the code
+6. The model then replies
+
+## Agent Requirements
 This agent has been tested on an NVIDIA RTX 3070.
-
-The agent can be used on a machine other than the host machine on the same network or via Tailscale.
 
 Ensure HOST system has the following: 
 1. Ollama
@@ -41,8 +70,8 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
 ## Guide for setting up the *HOST* Machine
 *Steps 1 to 3 should be completed regardless of which machine user plans to run the agent on*
 1. Get the code:
-    - run `git clone <repo_URL>`
-    - run `cd Y1-Winter-Agent`
+    - run `git clone https://github.com/zhiyuelim/Calendarly.git`
+    - run `cd Calendarly`
 2. Install uv: 
     - run `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
     - restart the terminal after this step else setup will fail
