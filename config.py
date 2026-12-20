@@ -18,7 +18,7 @@ CACHE_FILE = Path(__file__).parent / "token_cache.json"
 DEFAULT_MODEL = "qwen3.5:9b"
 
 
-def load_model(config_path):
+def load_model(config_path: Path) -> str:
     # getting the name of model to be used
     model = (
         os.getenv("CALENDARLY_MODEL", "")

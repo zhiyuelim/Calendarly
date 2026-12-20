@@ -1,5 +1,6 @@
 import json
 import sys
+from typing import Any
 
 import requests
 
@@ -57,7 +58,7 @@ try:
         )
         # Set a cap on tool rounds per message, step used after loop for rollback check
         for step in range(MAX_STEPS):  # noqa: B007
-            body = {
+            body: dict[str, Any] = {
                 "model": MODEL,
                 "messages": messages,
                 "tools": tools,
