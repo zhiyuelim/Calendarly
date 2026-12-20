@@ -20,7 +20,7 @@ With Calendarly, you no longer have to look through and update your Outlook cale
 ### Tech
 - Python
 - uv
-- Ollama (qwen3.5:4b)
+- Ollama (qwen3.5:9b)
 - Microsoft Graph
 - MSAL
 - ruff
@@ -34,14 +34,16 @@ With Calendarly, you no longer have to look through and update your Outlook cale
 6. The model then replies
 
 ## Agent Requirements
-This agent has been tested on an NVIDIA RTX 3070.
+This agent has been tested on an NVIDIA RTX 3070 with 8 GB of VRAM while qwen3.5:9b used 5.6 GB running entirely on the GPU at Ollama's default 4096-token context.
+
+If on a GPU with less VRAM, user can set `CALENDARLY_MODEL=qwen3.5:4b` in `.env` and run `ollama pull qwen3.5:4b`
 
 Ensure HOST system has the following: 
 1. Ollama
     - Install Ollama from Ollama's own website: ollama.com
-2. qwen3.5:4b model 
-    - run `ollama pull qwen3.5:4b`
-    - In pyproject.toml under [tool.calendarly], the default will be set to `qwen3.5:4b`. Should the user want to change to another model, simply override the default using the `CALENDARLY_MODEL` variable in `.env` and follow the commented instructions.
+2. qwen3.5:9b model 
+    - run `ollama pull qwen3.5:9b`
+    - In pyproject.toml under [tool.calendarly], the default is `qwen3.5:9b`. Should the user want to change to another model, simply override the default using the `CALENDARLY_MODEL` variable in `.env` and follow the commented instructions.
     - If the user has changed to a different model, run `ollama pull <model-name-here>`
 3. NVIDIA GPU
 4. OpenSSH Server
