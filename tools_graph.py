@@ -87,7 +87,7 @@ def fetch_outlook_events(
     found = []
     for event in events:  # Loop through all the events found
         try:  # if event or start are not dicts
-            start = event.get("start", {})
+            start = event.get("start", {}) or {}
             start_time = start.get("dateTime", None)
             all_day = event.get("isAllDay", False)
             cancelled = event.get("isCancelled", False)

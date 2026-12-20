@@ -178,3 +178,12 @@ def test_fallback_with_typeerror(monkeypatch, capsys):
     assert result is None
     assert "Code: unknown" in out
     assert "Status 502, Graph API Error: {'error': 'some value'} (Code: unknown)" in out
+
+
+def test_start_is_none(monkeypatch):
+    event = make_event()
+    event["start"] = None
+    monkey_setup(monkeypatch, events=[event])
+    assert tools_graph.fetch_outlook_events(
+        "2026-12-20T00:00:00+08:00", "2026-12-21T00:00:00+08:00"
+    ) == ["Meeting at Unknown Time"]
