@@ -156,3 +156,25 @@ def test_missing_start(monkeypatch):
     assert tools_graph.fetch_outlook_events(
         "2026-12-20T00:00:00+08:00", "2026-12-21T00:00:00+08:00"
     ) == ["Meeting at Unknown Time"]
+
+
+def test_fallback_with_keyerror(monkeypatch, capsys):
+    monkey_setup(monkeypatch, status_code=502, body={})
+    result = tools_graph.fetch_outlook_events(
+        "2026-12-20T00:00:00+08:00", "2026-12-21T00:00:00+08:00"
+    )
+    out = capsys.readouterr().out
+    assert result is None
+    assert "Code: unknown" in out
+    assert "Status 502, Graph API Error: {} (Code: unknown)" in out
+
+
+def test_fallback_with_typeerror(monkeypatch, capsys):
+    monkey_setup(monkeypatch, status_code=502, body={"error": "some value"})
+    result = tools_graph.fetch_outlook_events(
+        "2026-12-20T00:00:00+08:00", "2026-12-21T00:00:00+08:00"
+    )
+    out = capsys.readouterr().out
+    assert result is None
+    assert "Code: unknown" in out
+    assert "Status 502, Graph API Error: {'error': 'some value'} (Code: unknown)" in out
