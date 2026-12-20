@@ -1,6 +1,7 @@
 import os
 
-import msal
+# msal ships no type information
+import msal  # type: ignore[import-untyped]
 import requests
 
 from config import CACHE_FILE
