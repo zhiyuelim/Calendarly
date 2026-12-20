@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from config import TIMEZONE
 
 
-def message_build():
+def message_build() -> dict[str, str]:
     now = datetime.now(TIMEZONE)  # Singapore Time regardless of machine
     today = now.strftime("%A, %d/%m/%Y, %H:%M:%S")  # day, date and time now
     days = []  # list of all the following 7 days

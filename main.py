@@ -12,7 +12,7 @@ from tools_graph import run_tool, tools
 MAX_TURNS = 8
 MAX_STEPS = 10
 
-messages = [message_build()]  # build system prompt
+messages: list[dict[str, Any]] = [message_build()]  # build system prompt
 
 
 try:
@@ -153,9 +153,7 @@ try:
                 print("[tool called]", name, args)  # show what was called to the user
 
                 result = run_tool(name, args)
-                messages.append(
-                    {"role": "tool", "tool_name": name, "content": str(result)}
-                )
+                messages.append({"role": "tool", "tool_name": name, "content": result})
         else:  # when all MAX_STEPS rounds are finished with no break
             print("Step limit reached.")
             continue  # skip final print
