@@ -15,7 +15,7 @@ _app = None
 _cache = None
 
 
-def get_token():
+def get_token() -> str:
     # global to allow function to assign to module level variables
     global _app
     global _cache
