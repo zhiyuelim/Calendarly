@@ -31,8 +31,15 @@ def test_app_build_fails(monkeypatch, tmp_path):
         raise ValueError("fake build failure")
 
     monkeypatch.setattr(auth.msal, "PublicClientApplication", raise_error)
-    with pytest.raises(RuntimeError, match="Microsoft sign-in setup failed"):
+    with pytest.raises(RuntimeError) as exc_info:
         auth.get_token()
+
+    assert isinstance(exc_info.value.__cause__, ValueError)
+    assert str(exc_info.value.__cause__) == "fake build failure"
+    assert (
+        str(exc_info.value)
+        == "Microsoft sign-in setup failed (Check your internet connection or any Wi-Fi login page): fake build failure"
+    )
 
 
 class FailingApp:
@@ -48,8 +55,15 @@ def test_failed_token_request(monkeypatch, tmp_path):
         return FailingApp()
 
     monkeypatch.setattr(auth.msal, "PublicClientApplication", fake_app)
-    with pytest.raises(RuntimeError, match="Microsoft sign-in request failed"):
+    with pytest.raises(RuntimeError) as exc_info:
         auth.get_token()
+
+    assert isinstance(exc_info.value.__cause__, ValueError)
+    assert str(exc_info.value.__cause__) == "fake token request failure"
+    assert (
+        str(exc_info.value)
+        == "Microsoft sign-in request failed (Check your internet connection or any Wi-Fi login page): fake token request failure"
+    )
 
 
 class NoTokenApp:
@@ -74,8 +88,13 @@ def test_no_access_token(monkeypatch, tmp_path):
         return NoTokenApp()
 
     monkeypatch.setattr(auth.msal, "PublicClientApplication", no_token)
-    with pytest.raises(RuntimeError, match="Could not successfully get access token"):
+    with pytest.raises(RuntimeError) as exc_info:
         auth.get_token()
+
+    assert (
+        str(exc_info.value)
+        == "Could not successfully get access token. Error: failed flow error, Description: failed flow description"
+    )
 
 
 class NoFlowApp:
@@ -94,5 +113,10 @@ def test_device_flow_fails(monkeypatch, tmp_path):
         return NoFlowApp()
 
     monkeypatch.setattr(auth.msal, "PublicClientApplication", no_code)
-    with pytest.raises(RuntimeError, match="Failed to create device flow"):
+    with pytest.raises(RuntimeError) as exc_info:
         auth.get_token()
+
+    assert (
+        str(exc_info.value)
+        == "Failed to create device flow. Error: fake error, Description: fake description"
+    )
