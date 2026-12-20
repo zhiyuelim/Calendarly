@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [tool.calendarly]
-model = "qwen3.5:4b"
+model = "qwen3.5:9b"
 
 [dependency-groups]
 dev = [
