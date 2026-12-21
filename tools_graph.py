@@ -87,30 +87,37 @@ def fetch_outlook_events(
     found = []
     for event in events:  # Loop through all the events found
         try:  # if event or start are not dicts
-            start = event.get("start", {}) or {}
-            start_time = start.get("dateTime", None)
+            start = event.get("start") or {}
+            start_time = start.get("dateTime")
             all_day = event.get("isAllDay", False)
             cancelled = event.get("isCancelled", False)
             status = event.get("showAs", None)
         except AttributeError as e:
             print(f"Error: Erroneous format response from Microsoft: {e}")
             continue
-
-        try:  # shield against ValueError from parsing, and TypeError from slicing a None start_time
-            day_date = datetime.strptime(start_time[0:10], "%Y-%m-%d")
-            time_str = "at " + start_time[11:16]
-            if start_time[0:10] < start_date[0:10]:  # event started before queried date
-                day_str = day_date.strftime("%A, %d/%m/%Y")
-                time_str = (
-                    f"(All day, started on {day_str})"
-                    if all_day
-                    else time_str + f" on {day_str} (still ongoing)"
-                )  # different strings for all-day and non all-day events
-            else:  # non multi-day events
-                day_str = day_date.strftime("%A")
-                time_str = "(All day)" if all_day else time_str + " " + day_str
-        except (ValueError, TypeError):
-            time_str = "(All day)" if all_day else "at Unknown Time"
+        fallback = "(All day)" if all_day else "at Unknown Time"
+        try:  # shield against ValueError from parsing
+            if isinstance(
+                start_time, str
+            ):  # proceeds with slicing and comparison only when start_time is str
+                day_date = datetime.strptime(start_time[0:10], "%Y-%m-%d")
+                time_str = "at " + start_time[11:16]
+                if (
+                    start_time[0:10] < start_date[0:10]
+                ):  # event started before queried date
+                    day_str = day_date.strftime("%A, %d/%m/%Y")
+                    time_str = (
+                        f"(All day, started on {day_str})"
+                        if all_day
+                        else time_str + f" on {day_str} (still ongoing)"
+                    )  # different strings for all-day and non all-day events
+                else:  # non multi-day events
+                    day_str = day_date.strftime("%A")
+                    time_str = "(All day)" if all_day else time_str + " " + day_str
+            else:  # not a string: no time to parse, use the fallback
+                time_str = fallback
+        except ValueError:
+            time_str = fallback
 
         found_event = (
             event.get("subject") or "(No Title Found)"

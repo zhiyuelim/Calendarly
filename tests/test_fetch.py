@@ -187,3 +187,14 @@ def test_start_is_none(monkeypatch):
     assert tools_graph.fetch_outlook_events(
         "2026-12-20T00:00:00+08:00", "2026-12-21T00:00:00+08:00"
     ) == ["Meeting at Unknown Time"]
+
+
+def test_one_event_bad_datetime(monkeypatch):
+    events = []
+    events.append(make_event(subject="Game", start="2026-12-20T10:00:00.0000000"))
+    events.append(make_event(start=1200))
+    monkey_setup(monkeypatch, events=events)
+    result = tools_graph.fetch_outlook_events(
+        "2026-12-20T00:00:00+08:00", "2026-12-21T00:00:00+08:00"
+    )
+    assert result == ["Game at 10:00 Sunday", "Meeting at Unknown Time"]
