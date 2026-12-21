@@ -291,7 +291,7 @@ def add_event(
             error_message = (
                 response.json().get("error", {}).get("message", "Unknown error")
             )
-        except (ValueError, KeyError, AttributeError):
+        except (ValueError, AttributeError):
             error_message = response.text
         return f"Error creating event: {error_message}."  # feed agent the issue
 

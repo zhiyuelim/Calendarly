@@ -236,7 +236,7 @@ def test_graph_rejects(monkeypatch):
     )
     result = tools_graph.add_event("Meeting", "16/12/2030", "10:00", "11:00")
 
-    assert result == ("Error creating event: some message.")
+    assert result == "Error creating event: some message."
     assert len(sent) == 1
 
 
