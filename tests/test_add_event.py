@@ -311,6 +311,7 @@ def test_clash_check_fail(monkeypatch, capsys):
         "isAllDay": False,
     }
     out = capsys.readouterr().out
+    assert "No clashed events found." not in out
     assert "without conflict check" in out
 
 
@@ -344,3 +345,17 @@ def test_venue_given(monkeypatch, capsys):
     }
     out = capsys.readouterr().out
     assert "Venue: Room 101" in out
+
+
+def test_graph_rejects_non_json(monkeypatch):
+    html_body = "<html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1></body></html>"
+    sent = fake_add(
+        monkeypatch,
+        {"with addition of the above event": True},
+        [],
+        FakeResponse(502, html_body),
+    )
+    result = tools_graph.add_event("Meeting", "16/12/2030", "10:00", "11:00")
+
+    assert result == f"Error creating event: {html_body}."
+    assert len(sent) == 1
