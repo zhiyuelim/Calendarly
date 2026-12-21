@@ -97,9 +97,8 @@ def fetch_outlook_events(
             continue
         fallback = "(All day)" if all_day else "at Unknown Time"
         try:  # shield against ValueError from parsing
-            if isinstance(
-                start_time, str
-            ):  # proceeds with slicing and comparison only when start_time is str
+            # proceeds with slicing and comparison only when start_time is str
+            if isinstance(start_time, str):
                 day_date = datetime.strptime(start_time[0:10], "%Y-%m-%d")
                 time_str = "at " + start_time[11:16]
                 if (
