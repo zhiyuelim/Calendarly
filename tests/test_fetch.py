@@ -198,3 +198,42 @@ def test_one_event_bad_datetime(monkeypatch):
         "2026-12-20T00:00:00+08:00", "2026-12-21T00:00:00+08:00"
     )
     assert result == ["Game at 10:00 Sunday", "Meeting at Unknown Time"]
+
+
+def test_page_link_follow(monkeypatch):
+    calls = []
+    responses = []
+    responses.append(
+        FakeResponse(
+            200,
+            {
+                "value": [make_event(start="2026-12-20T10:00:00.0000000")],
+                "@odata.nextLink": "fake link",
+            },
+        )
+    )
+    responses.append(
+        FakeResponse(
+            200,
+            {
+                "value": [
+                    make_event(subject="Game", start="2026-12-20T10:00:00.0000000")
+                ]
+            },
+        )
+    )
+    monkey_setup(monkeypatch)
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs["params"]))
+        return responses.pop(0)
+
+    monkeypatch.setattr(tools_graph.requests, "get", fake_get)
+
+    result = tools_graph.fetch_outlook_events(
+        "2026-12-20T00:00:00+08:00", "2026-12-21T00:00:00+08:00"
+    )
+
+    assert result == ["Meeting at 10:00 Sunday", "Game at 10:00 Sunday"]
+    assert len(calls) == 2
+    assert calls[1] == ("fake link", None)
