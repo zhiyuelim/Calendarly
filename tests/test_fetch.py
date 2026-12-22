@@ -237,3 +237,28 @@ def test_page_link_follow(monkeypatch):
     assert result == ["Meeting at 10:00 Sunday", "Game at 10:00 Sunday"]
     assert len(calls) == 2
     assert calls[1] == ("fake link", None)
+
+
+def test_failed_sign_in_token(monkeypatch, capsys):
+    calls = []
+
+    def fake_get(url, **kwargs):
+        response = FakeResponse(200, {"somejson": "somejsonval"})
+        calls.append(url)
+        return response
+
+    monkeypatch.setattr(tools_graph.requests, "get", fake_get)
+
+    def fake_token_fail():
+        raise RuntimeError("poor token")
+
+    monkeypatch.setattr(tools_graph, "get_token", fake_token_fail)
+
+    result = tools_graph.fetch_outlook_events(
+        "2026-12-20T00:00:00+08:00", "2026-12-21T00:00:00+08:00"
+    )
+    out = capsys.readouterr().out
+
+    assert out == "Error: Could not sign in to Microsoft: poor token\n"
+    assert result is None
+    assert calls == []
