@@ -1,4 +1,6 @@
 # Calendarly
+[![CI](https://github.com/zhiyuelim/Calendarly/actions/workflows/ci.yml/badge.svg)](https://github.com/zhiyuelim/Calendarly/actions/workflows/ci.yml)
+
 A local AI agent to manage your own Outlook calendar
 
 ## What can Calendarly do and what makes it different
@@ -24,6 +26,9 @@ With Calendarly, you no longer have to look through and update your Outlook cale
 - Microsoft Graph
 - MSAL
 - ruff
+- pytest
+- mypy
+- GitHub Actions
 
 ## How Calendarly Works
 1. User types a request
@@ -93,7 +98,7 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
 ## Guide for use on *REMOTE* Machine
 ### On *HOST* machine:
 1. get the required IP addresses with `ipconfig`
-    - If using tailscale, 100.x.x.x
+    - If using Tailscale, 100.x.x.x
     - Else, IPv4 Address
 2. Get the login name:
     run `whoami`
@@ -180,7 +185,7 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
     - run `uv run main.py`
 7. EXTRA SECURITY (*look into this section only when Step 5 is done successfully*):
     On *HOST* administrator PowerShell:
-    - Should user want to limit access to just the tailscale IP, run `Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -RemoteAddress 100.64.0.0/10`
+    - Should user want to limit access to just the Tailscale IP, run `Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -RemoteAddress 100.64.0.0/10`
     - To undo this:
         - run `Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -RemoteAddress Any`
     Test on *REMOTE* machine terminal: 
@@ -188,9 +193,9 @@ Ensure Microsoft app registration is done before proceeding with setting up the 
         - First with the desktop's Tailscale IP (100.x.x.x) - this should proceed as intended
         - Second with the desktop's IPv4 address - this should timeout if the access has been restricted
 
-## Running the programme
-- On the FIRST run on the host machine, the program prints a code and the microsoft.com/devicelogin link; sign in once, and later runs are silent
-- Ensure ollama is running on HOST machine before use
+## Running the program
+- On the *first* run on the host machine, the program prints a code and the microsoft.com/devicelogin link; sign in once, and later runs are silent
+- Ensure Ollama is running on *host* machine before use
 
 ## Adding an Event
 To add an event to the user's calendar, the agent utilises the add_event tool
@@ -244,3 +249,18 @@ Deadlines are usually "All day" events so most show no specific due time.
 ## Ending the Session
 - Should user want to end the session, simply type "stop" and enter or Ctrl + C 
 - If on a remote machine type "exit" and enter 
+
+## Running the tests
+*The tests are fully mocked; no Ollama, Microsoft sign-in or `.env` needed*
+- Install dev dependencies
+    ```bash
+    uv sync --locked
+    ```
+- Run the test commands
+
+    ```bash
+    uv run ruff format --check .
+    uv run ruff check .
+    uv run mypy
+    uv run pytest
+    ```
