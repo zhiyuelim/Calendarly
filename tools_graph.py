@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from typing import Any
 from urllib.parse import quote
 
 import requests
@@ -7,7 +8,7 @@ from auth import AUTH_EXCEPTIONS, get_token
 from config import DEADLINES_SUBSCRIPTION_ID, SG_OFFSET, SGT, TIMEZONE
 
 
-def ask_yes_no(text):  # y/n prompt for user
+def ask_yes_no(text: str) -> bool:  # y/n prompt for user
     while True:  # Loop while no y/n is given
         answer = input(f"Proceed {text}? (y/n): ").strip().lower()
         if answer in ["y", "n"]:
@@ -18,7 +19,9 @@ def ask_yes_no(text):  # y/n prompt for user
         )  # Let user know what is a valid input
 
 
-def fetch_outlook_events(start_date, end_date, skip_free=False, cal_id=None):
+def fetch_outlook_events(
+    start_date: str, end_date: str, skip_free: bool = False, cal_id: str | None = None
+) -> list[str] | None:
     try:  # shield against sign in failure
         token = get_token()
     except AUTH_EXCEPTIONS as e:
@@ -34,7 +37,11 @@ def fetch_outlook_events(start_date, end_date, skip_free=False, cal_id=None):
         if not cal_id
         else f"https://graph.microsoft.com/v1.0/me/calendars/{quote(cal_id, safe='')}/calendarView"
     )  # no cal_id means a search on main calendar
-    query = {"startDateTime": start_date, "endDateTime": end_date, "$top": 100}
+    query: dict[str, Any] | None = {
+        "startDateTime": start_date,
+        "endDateTime": end_date,
+        "$top": 100,
+    }
     events = []
     label = (
         "deadlines" if cal_id else "events"
@@ -80,30 +87,36 @@ def fetch_outlook_events(start_date, end_date, skip_free=False, cal_id=None):
     found = []
     for event in events:  # Loop through all the events found
         try:  # if event or start are not dicts
-            start = event.get("start", {})
-            start_time = start.get("dateTime", None)
+            start = event.get("start") or {}
+            start_time = start.get("dateTime")
             all_day = event.get("isAllDay", False)
             cancelled = event.get("isCancelled", False)
             status = event.get("showAs", None)
         except AttributeError as e:
             print(f"Error: Erroneous format response from Microsoft: {e}")
             continue
-
-        try:  # shield against ValueError from parsing, and TypeError from slicing a None start_time
-            day_date = datetime.strptime(start_time[0:10], "%Y-%m-%d")
-            time_str = "at " + start_time[11:16]
-            if start_time[0:10] < start_date[0:10]:  # event started before queried date
-                day_str = day_date.strftime("%A, %d/%m/%Y")
-                time_str = (
-                    f"(All day, started on {day_str})"
-                    if all_day
-                    else time_str + f" on {day_str} (still ongoing)"
-                )  # different strings for all-day and non all-day events
-            else:  # non multi-day events
-                day_str = day_date.strftime("%A")
-                time_str = "(All day)" if all_day else time_str + " " + day_str
-        except (ValueError, TypeError):
-            time_str = "(All day)" if all_day else "at Unknown Time"
+        fallback = "(All day)" if all_day else "at Unknown Time"
+        try:  # shield against ValueError from parsing
+            # proceeds with slicing and comparison only when start_time is str
+            if isinstance(start_time, str):
+                day_date = datetime.strptime(start_time[0:10], "%Y-%m-%d")
+                time_str = "at " + start_time[11:16]
+                if (
+                    start_time[0:10] < start_date[0:10]
+                ):  # event started before queried date
+                    day_str = day_date.strftime("%A, %d/%m/%Y")
+                    time_str = (
+                        f"(All day, started on {day_str})"
+                        if all_day
+                        else time_str + f" on {day_str} (still ongoing)"
+                    )  # different strings for all-day and non all-day events
+                else:  # non multi-day events
+                    day_str = day_date.strftime("%A")
+                    time_str = "(All day)" if all_day else time_str + " " + day_str
+            else:  # not a string: no time to parse, use the fallback
+                time_str = fallback
+        except ValueError:
+            time_str = fallback
 
         found_event = (
             event.get("subject") or "(No Title Found)"
@@ -119,8 +132,14 @@ def fetch_outlook_events(start_date, end_date, skip_free=False, cal_id=None):
 
 
 def add_event(
-    title, event_date, start=None, end=None, venue=None, end_date=None, all_day=False
-):
+    title: str,
+    event_date: str,
+    start: str | None = None,
+    end: str | None = None,
+    venue: str | None = None,
+    end_date: str | None = None,
+    all_day: bool = False,
+) -> str:
     if (
         not isinstance(title, str) or not title.strip()
     ):  # Missing title or title is not a string
@@ -207,7 +226,7 @@ def add_event(
         print("Proceeding to add the event despite the conflict.")
 
     # Build the event as a dictionary
-    event_data = {
+    event_data: dict[str, Any] = {
         "subject": title,
         "start": {"dateTime": start_iso, "timeZone": SGT},
         "end": {"dateTime": end_iso, "timeZone": SGT},
@@ -272,12 +291,12 @@ def add_event(
             error_message = (
                 response.json().get("error", {}).get("message", "Unknown error")
             )
-        except (ValueError, KeyError, AttributeError):
+        except (ValueError, AttributeError):
             error_message = response.text
         return f"Error creating event: {error_message}."  # feed agent the issue
 
 
-def get_events(query_date):
+def get_events(query_date: str) -> str:
     try:  # format date while shielding against ValueError
         target = datetime.strptime(query_date, "%d/%m/%Y").date()
     except ValueError:
@@ -378,7 +397,7 @@ tools = [
 ]
 
 
-def run_tool(name, args):  # runs the tools
+def run_tool(name: str, args: Any) -> str:  # runs the tools
     if not isinstance(args, dict):  # arguments in the wrong format
         return "Error: Arguments must be an object."
     try:  # shield against poor tool calls, missing arguments or any error in tool calls

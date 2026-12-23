@@ -9,7 +9,7 @@ from tools_graph import fetch_outlook_events
 
 
 # checks if deadline id works
-def check_deadlines():
+def check_deadlines() -> None:
     if not DEADLINES_SUBSCRIPTION_ID:
         return
     now = datetime.now(TIMEZONE).replace(tzinfo=None)
@@ -23,7 +23,7 @@ def check_deadlines():
         )
 
 
-def check_settings():
+def check_settings() -> bool:
     # Check if the GRAPH_CLIENT_ID environment variable is set and reject placeholder value
     if os.getenv("GRAPH_CLIENT_ID") == "your-client-id-here":
         print(
@@ -40,7 +40,7 @@ def check_settings():
     return True
 
 
-def check_ollama(url):
+def check_ollama(url: str) -> bool:
     # Check if the Ollama API is reachable and if MODEL is installed
     tags_url = f"{url.replace('/api/chat', '/api/tags')}"
     try:  # shield against connection and timeout errors
@@ -82,7 +82,7 @@ def check_ollama(url):
     return True
 
 
-def check_graph():
+def check_graph() -> bool:
     # Check if a sign-in token can be obtained
     try:
         get_token()
@@ -92,7 +92,7 @@ def check_graph():
     return True
 
 
-def run_checks(url):
+def run_checks(url: str) -> bool:
     # run each check in order; stop at the first failure, deadlines check does not stop program on fail
     if not check_settings():
         return False

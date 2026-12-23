@@ -1,6 +1,7 @@
 import os
 
-import msal
+# msal ships no type information
+import msal  # type: ignore[import-untyped]
 import requests
 
 from config import CACHE_FILE
@@ -14,7 +15,7 @@ _app = None
 _cache = None
 
 
-def get_token():
+def get_token() -> str:
     # global to allow function to assign to module level variables
     global _app
     global _cache
